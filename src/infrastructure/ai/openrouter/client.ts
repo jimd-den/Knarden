@@ -10,6 +10,34 @@ export const defaultModels = {
   recallEvaluator: 'anthropic/claude-haiku-4.5',
 } as const;
 
+export type ModelProfile = 'anthropic' | 'deepseek' | 'gemini';
+
+export const modelProfiles: Record<ModelProfile, {
+  goalPlanner: string;
+  passageTutor: string;
+  questionEngine: string;
+  recallEvaluator: string;
+}> = {
+  anthropic: {
+    goalPlanner: 'anthropic/claude-3.5-sonnet',
+    passageTutor: 'anthropic/claude-3.5-haiku',
+    questionEngine: 'anthropic/claude-3.5-haiku',
+    recallEvaluator: 'anthropic/claude-3.5-haiku',
+  },
+  deepseek: {
+    goalPlanner: 'deepseek/deepseek-r1',
+    passageTutor: 'deepseek/deepseek-chat',
+    questionEngine: 'deepseek/deepseek-chat',
+    recallEvaluator: 'deepseek/deepseek-chat',
+  },
+  gemini: {
+    goalPlanner: 'google/gemini-2.5-pro',
+    passageTutor: 'google/gemini-2.0-flash-001',
+    questionEngine: 'google/gemini-2.0-flash-001',
+    recallEvaluator: 'google/gemini-2.0-flash-001',
+  }
+};
+
 export class OpenRouterError extends Error {
   constructor(
     message: string,

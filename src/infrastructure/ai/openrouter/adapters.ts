@@ -11,17 +11,18 @@ import {
   questionEnginePrompt,
   recallEvaluatorPrompt,
 } from '../prompts/templates';
-import { defaultModels, makeOpenRouterClient } from './client';
+import { ModelProfile, modelProfiles, makeOpenRouterClient } from './client';
 
 /** The four AI task ports backed by OpenRouter. */
-export function makeOpenRouterAiPorts(apiKey: string): AiPorts {
+export function makeOpenRouterAiPorts(apiKey: string, profile: ModelProfile = 'anthropic'): AiPorts {
   const client = makeOpenRouterClient(apiKey);
+  const models = modelProfiles[profile] ?? modelProfiles.anthropic;
 
   return {
     goalPlanner: {
       async planGoal(rawGoal) {
         return client.completeJson({
-          model: defaultModels.goalPlanner,
+          model: models.goalPlanner,
           system: goalPlannerPrompt.system,
           user: goalPlannerPrompt.user(rawGoal),
           schema: goalPlanSchema,
@@ -31,7 +32,7 @@ export function makeOpenRouterAiPorts(apiKey: string): AiPorts {
     passageTutor: {
       async reframe(req) {
         const result = await client.completeJson({
-          model: defaultModels.passageTutor,
+          model: models.passageTutor,
           system: passageTutorPrompt.system(req.mode),
           user: passageTutorPrompt.user(req),
           schema: reframeSchema,
@@ -42,7 +43,7 @@ export function makeOpenRouterAiPorts(apiKey: string): AiPorts {
     questionEngine: {
       async generateQuestions(req) {
         const result = await client.completeJson({
-          model: defaultModels.questionEngine,
+          model: models.questionEngine,
           system: questionEnginePrompt.system,
           user: questionEnginePrompt.user(req),
           schema: questionsSchema,
@@ -54,7 +55,7 @@ export function makeOpenRouterAiPorts(apiKey: string): AiPorts {
     recallEvaluator: {
       async evaluate(req) {
         const result = await client.completeJson({
-          model: defaultModels.recallEvaluator,
+          model: models.recallEvaluator,
           system: recallEvaluatorPrompt.system,
           user: recallEvaluatorPrompt.user(req),
           schema: evaluationSchema,

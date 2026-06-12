@@ -2,10 +2,11 @@ import * as SecureStore from 'expo-secure-store';
 import Storage from 'expo-sqlite/kv-store';
 import { Platform } from 'react-native';
 
-import type { AdapterMode, SettingsPort } from '../../application/ports/system';
+import type { AdapterMode, ModelProfile, SettingsPort } from '../../application/ports/system';
 
 const KEY_OPENROUTER = 'garden.openrouter.key';
 const KEY_ADAPTER_MODE = 'garden.adapter.mode';
+const KEY_MODEL_PROFILE = 'garden.model.profile';
 
 // SecureStore has no web implementation; kv-store is the web fallback
 // (acceptable: web is an incidental target in this slice).
@@ -34,4 +35,10 @@ export const secureSettings: SettingsPort = {
     return mode === 'openrouter' ? 'openrouter' : 'mock';
   },
   setAdapterMode: (mode) => setValue(KEY_ADAPTER_MODE, mode),
+  async getModelProfile(): Promise<ModelProfile> {
+    const val = await getValue(KEY_MODEL_PROFILE);
+    if (val === 'deepseek' || val === 'gemini') return val;
+    return 'anthropic';
+  },
+  setModelProfile: (profile) => setValue(KEY_MODEL_PROFILE, profile),
 };
