@@ -1,0 +1,120 @@
+import type { AiPorts } from '../application/ports/ai';
+import type { SettingsPort } from '../application/ports/system';
+import { makeOpenRouterAiPorts } from '../infrastructure/ai/openrouter/adapters';
+import { makeAddSource } from '../application/usecases/add-source';
+import { makeAdvanceSentence } from '../application/usecases/advance-sentence';
+import { makeCaptureNote } from '../application/usecases/capture-note';
+import { makeGenerateQuestions } from '../application/usecases/generate-questions';
+import { makeGetGardenOverview } from '../application/usecases/get-garden-overview';
+import { makeGetReadingSession } from '../application/usecases/get-reading-session';
+import { makeGetReviewQueue } from '../application/usecases/get-review-queue';
+import { makePlantGoal } from '../application/usecases/plant-goal';
+import { makeProposeMiniGoals } from '../application/usecases/propose-mini-goals';
+import { makeReframeSentence } from '../application/usecases/reframe-sentence';
+import { makeStartRecall } from '../application/usecases/start-recall';
+import { makeSubmitAnswer } from '../application/usecases/submit-answer';
+import { bundledSources } from '../infrastructure/content/bundled-sources';
+import { mockGoalPlanner } from '../infrastructure/ai/mock/goal-planner.adapter';
+import { mockPassageTutor } from '../infrastructure/ai/mock/passage-tutor.adapter';
+import { mockQuestionEngine } from '../infrastructure/ai/mock/question-engine.adapter';
+import { mockRecallEvaluator } from '../infrastructure/ai/mock/recall-evaluator.adapter';
+import type { Db } from '../infrastructure/db/client';
+import {
+  makeAttemptRepo,
+  makeGoalRepo,
+  makeMasteryRepo,
+  makeMiniGoalRepo,
+  makeNoteRepo,
+  makePassageRepo,
+  makeQuestionRepo,
+  makeReadingProgressRepo,
+  makeSourceRepo,
+} from '../infrastructure/repositories/sqlite-repos';
+import { makeStatsRepo } from '../infrastructure/repositories/sqlite-stats.repo';
+import {
+  expoClock,
+  getDevClockOffsetDays,
+  setDevClockOffsetDays,
+} from '../infrastructure/system/expo-clock';
+import { expoIds } from '../infrastructure/system/expo-id';
+import { secureSettings } from '../infrastructure/system/secure-settings';
+
+export const mockAiPorts: AiPorts = {
+  goalPlanner: mockGoalPlanner,
+  passageTutor: mockPassageTutor,
+  questionEngine: mockQuestionEngine,
+  recallEvaluator: mockRecallEvaluator,
+};
+
+/**
+ * Picks the live adapters when the user has chosen OpenRouter and a key
+ * exists; otherwise the deterministic mocks. Missing key always means a
+ * graceful fall back to mock — never an error at startup.
+ */
+export async function resolveAiPorts(settings: SettingsPort): Promise<AiPorts> {
+  const mode = await settings.getAdapterMode();
+  if (mode !== 'openrouter') return mockAiPorts;
+  const key = await settings.getOpenRouterKey();
+  return key ? makeOpenRouterAiPorts(key) : mockAiPorts;
+}
+
+/**
+ * Manual composition root: the only place where infrastructure and
+ * presentation meet. Everything the screens call lives on this object.
+ */
+export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
+  const goalRepo = makeGoalRepo(db);
+  const miniGoalRepo = makeMiniGoalRepo(db);
+  const sourceRepo = makeSourceRepo(db);
+  const passageRepo = makePassageRepo(db);
+  const noteRepo = makeNoteRepo(db);
+  const questionRepo = makeQuestionRepo(db);
+  const attemptRepo = makeAttemptRepo(db);
+  const masteryRepo = makeMasteryRepo(db);
+  const readingProgressRepo = makeReadingProgressRepo(db);
+  const stats = makeStatsRepo(db);
+  const clock = expoClock;
+  const ids = expoIds;
+
+  return {
+    clock,
+    settings: secureSettings,
+    bundledSources,
+    /** Dev-only time travel for verifying spacing and garden states. */
+    devClock: { setOffsetDays: setDevClockOffsetDays, getOffsetDays: getDevClockOffsetDays },
+    repos: { goalRepo, miniGoalRepo, sourceRepo, passageRepo, noteRepo, questionRepo },
+    proposeMiniGoals: makeProposeMiniGoals({ goalPlanner: ai.goalPlanner }),
+    plantGoal: makePlantGoal({ goalRepo, miniGoalRepo, ids, clock }),
+    getGardenOverview: makeGetGardenOverview({
+      goalRepo,
+      sourceRepo,
+      readingProgressRepo,
+      stats,
+      clock,
+    }),
+    addSource: makeAddSource({ sourceRepo, ids, clock }),
+    getReadingSession: makeGetReadingSession({ sourceRepo, passageRepo, readingProgressRepo }),
+    advanceSentence: makeAdvanceSentence({ readingProgressRepo, clock }),
+    captureNote: makeCaptureNote({ noteRepo, ids, clock }),
+    reframeSentence: makeReframeSentence({ passageTutor: ai.passageTutor }),
+    generateQuestions: makeGenerateQuestions({
+      questionEngine: ai.questionEngine,
+      questionRepo,
+      masteryRepo,
+      ids,
+      clock,
+    }),
+    startRecall: makeStartRecall({ questionRepo }),
+    submitAnswer: makeSubmitAnswer({
+      recallEvaluator: ai.recallEvaluator,
+      questionRepo,
+      attemptRepo,
+      masteryRepo,
+      ids,
+      clock,
+    }),
+    getReviewQueue: makeGetReviewQueue({ masteryRepo, questionRepo, goalRepo, clock }),
+  };
+}
+
+export type Services = ReturnType<typeof buildContainer>;
