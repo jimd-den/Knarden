@@ -115,3 +115,16 @@ export const readingProgress = sqliteTable('reading_progress', {
     .references(() => passages.id),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
+
+export const syllabusTopics = sqliteTable('syllabus_topics', {
+  id: text('id').primaryKey(),
+  goalId: text('goal_id')
+    .notNull()
+    .references(() => goals.id),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  ord: integer('ord').notNull(),
+  role: text('role', { enum: ['prerequisite', 'core', 'optional', 'reference'] }).notNull(),
+  wikipediaTitle: text('wikipedia_title').notNull(),
+  sourceId: text('source_id').references(() => sources.id),
+});
