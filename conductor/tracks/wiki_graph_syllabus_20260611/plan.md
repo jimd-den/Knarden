@@ -46,9 +46,9 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 
 ## Phase 4: Pipeline Core Algorithms (Graph Traversal & Ranking)
 
-- [~] Task: Implement Prompt Understanding and Wikipedia Resolution layers
-    - [~] Write unit tests for prompting and seed page resolution
-    - [ ] Implement the Prompt Understanding & Resolution services
+- [x] Task: Implement Prompt Understanding and Wikipedia Resolution layers (7d37f75)
+    - [x] Write unit tests for prompting and seed page resolution
+    - [x] Implement the Prompt Understanding & Resolution services
 - [ ] Task: Implement Graph Traversal and Crawling
     - [ ] Write tests verifying category and link expansion logic with depth limits
     - [ ] Implement BFS graph expansion logic in `src/domain/services/graph-expansion.ts`
