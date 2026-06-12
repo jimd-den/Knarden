@@ -4,5 +4,5 @@ This file tracks all major tracks for the project. Each track has its own detail
 
 ---
 
-- [ ] **Track: Implement Wikipedia Topic Graph Syllabus Generator pipeline**
+- [~] **Track: Implement Wikipedia Topic Graph Syllabus Generator pipeline**
   *Link: [./tracks/wiki_graph_syllabus_20260611/](./tracks/wiki_graph_syllabus_20260611/)*
