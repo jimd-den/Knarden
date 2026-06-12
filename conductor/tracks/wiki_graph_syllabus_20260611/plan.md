@@ -11,9 +11,9 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
     - [x] Implement the `Syllabus` and `SyllabusNode` entity types in `src/domain/entities/`
     - [x] Update Drizzle database schema in `src/infrastructure/db/schema.ts` to include the `syllabus_topics` table
     - [x] Generate Drizzle migrations and run database sync tests
-- [~] Task: Define the MediaWiki client port interface
-    - [~] Write interface definition for `MediaWikiPort` in `src/application/ports/`
-- [ ] Task: Conductor - User Manual Verification 'Phase 1: Domain Entities, Schema, and Ports' (Protocol in workflow.md)
+- [x] Task: Define the MediaWiki client port interface (ae997fe)
+    - [x] Write interface definition for `MediaWikiPort` in `src/application/ports/`
+- [~] Task: Conductor - User Manual Verification 'Phase 1: Domain Entities, Schema, and Ports' (Protocol in workflow.md)
 
 ---
 
