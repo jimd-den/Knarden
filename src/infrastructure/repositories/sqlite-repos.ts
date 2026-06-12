@@ -10,7 +10,8 @@ import type { ReadingProgress } from '../../domain/entities/reading-progress';
 import type { Source } from '../../domain/entities/source';
 import type { SourceSection } from '../../domain/entities/source-section';
 import type { Question } from '../../domain/entities/question';
-import type { GoalId, MiniGoalId, PassageId, QuestionId, SourceId } from '../../domain/values/ids';
+import type { SyllabusTopic } from '../../domain/entities/syllabus-topic';
+import type { GoalId, MiniGoalId, PassageId, QuestionId, SourceId, SyllabusTopicId } from '../../domain/values/ids';
 import type {
   AttemptRepo,
   GoalRepo,
@@ -21,6 +22,7 @@ import type {
   QuestionRepo,
   ReadingProgressRepo,
   SourceRepo,
+  SyllabusTopicRepo,
 } from '../../application/ports/repositories';
 import type { Db } from '../db/client';
 import * as t from '../db/schema';
@@ -280,6 +282,34 @@ export function makeReadingProgressRepo(db: Db): ReadingProgressRepo {
         .orderBy(desc(t.readingProgress.updatedAt))
         .limit(1);
       return rows[0] ? map.toReadingProgress(rows[0]) : null;
+    },
+  };
+}
+
+export function makeSyllabusTopicRepo(db: Db): SyllabusTopicRepo {
+  return {
+    async createMany(topics: SyllabusTopic[]) {
+      if (topics.length === 0) return;
+      await db.insert(t.syllabusTopics).values(
+        topics.map((tp) => ({
+          id: tp.id,
+          goalId: tp.goalId,
+          title: tp.title,
+          description: tp.description,
+          ord: tp.order,
+          role: tp.role,
+          wikipediaTitle: tp.wikipediaTitle,
+          sourceId: tp.sourceId,
+        }))
+      );
+    },
+    async listByGoal(goalId: GoalId) {
+      const rows = await db
+        .select()
+        .from(t.syllabusTopics)
+        .where(eq(t.syllabusTopics.goalId, goalId))
+        .orderBy(asc(t.syllabusTopics.ord));
+      return rows.map(map.toSyllabusTopic);
     },
   };
 }

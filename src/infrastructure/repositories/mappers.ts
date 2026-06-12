@@ -15,6 +15,7 @@ import type {
   QuestionId,
   SectionId,
   SourceId,
+  SyllabusTopicId,
 } from '../../domain/values/ids';
 import type { RecallFeedback } from '../../domain/values/recall-feedback';
 import type { ReframeMode } from '../../domain/values/reframe-mode';
@@ -102,4 +103,15 @@ export const toReadingProgress = (r: Row<typeof schema.readingProgress>): Readin
   goalId: r.goalId as GoalId,
   passageId: r.passageId as PassageId,
   updatedAt: r.updatedAt,
+});
+
+export const toSyllabusTopic = (r: Row<typeof schema.syllabusTopics>) => ({
+  id: r.id as SyllabusTopicId,
+  goalId: r.goalId as GoalId,
+  title: r.title,
+  description: r.description,
+  order: r.ord,
+  role: r.role,
+  wikipediaTitle: r.wikipediaTitle,
+  sourceId: (r.sourceId as SourceId | null) ?? null,
 });

@@ -15,7 +15,9 @@ import type {
   PassageId,
   QuestionId,
   SourceId,
+  SyllabusTopicId,
 } from '../../domain/values/ids';
+import type { SyllabusTopic } from '../../domain/entities/syllabus-topic';
 
 export interface GoalRepo {
   create(goal: Goal): Promise<void>;
@@ -68,6 +70,11 @@ export interface ReadingProgressRepo {
   upsert(progress: ReadingProgress): Promise<void>;
   getBySource(sourceId: SourceId): Promise<ReadingProgress | null>;
   getLatestForGoal(goalId: GoalId): Promise<ReadingProgress | null>;
+}
+
+export interface SyllabusTopicRepo {
+  createMany(topics: SyllabusTopic[]): Promise<void>;
+  listByGoal(goalId: GoalId): Promise<SyllabusTopic[]>;
 }
 
 /** Read model: per-goal aggregates feeding deriveGardenState. */

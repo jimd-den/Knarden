@@ -6,6 +6,7 @@ import { makeAddWikipediaSource } from '../application/usecases/add-wikipedia-so
 import { makeAdvanceSentence } from '../application/usecases/advance-sentence';
 import { makeCaptureNote } from '../application/usecases/capture-note';
 import { makeGenerateSyllabusPipeline } from '../application/usecases/generate-syllabus-pipeline';
+import { makeSaveSyllabus } from '../application/usecases/save-syllabus';
 import { makeFetchModels } from '../application/usecases/fetch-models';
 import { makeGenerateQuestions } from '../application/usecases/generate-questions';
 import { makeGetGardenOverview } from '../application/usecases/get-garden-overview';
@@ -37,6 +38,7 @@ import {
   makeQuestionRepo,
   makeReadingProgressRepo,
   makeSourceRepo,
+  makeSyllabusTopicRepo,
 } from '../infrastructure/repositories/sqlite-repos';
 import { makeStatsRepo } from '../infrastructure/repositories/sqlite-stats.repo';
 import {
@@ -85,6 +87,7 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
   const attemptRepo = makeAttemptRepo(db);
   const masteryRepo = makeMasteryRepo(db);
   const readingProgressRepo = makeReadingProgressRepo(db);
+  const syllabusTopicRepo = makeSyllabusTopicRepo(db);
   const stats = makeStatsRepo(db);
   const clock = expoClock;
   const ids = expoIds;
@@ -149,6 +152,10 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
     generateSyllabusPipeline: makeGenerateSyllabusPipeline({
       promptUnderstanding: ai.promptUnderstanding,
       mediawiki: mediawikiClient,
+    }),
+    saveSyllabus: makeSaveSyllabus({
+      syllabusTopicRepo,
+      ids,
     }),
     wikipediaResolution: makeWikipediaResolutionService({
       promptUnderstanding: ai.promptUnderstanding,
