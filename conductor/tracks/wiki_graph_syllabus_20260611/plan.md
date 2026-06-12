@@ -55,9 +55,9 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 - [x] Task: Implement Scoring, Pruning, and Clustering (f73fc30)
     - [x] Write tests confirming outline page matching, link centrality calculation, and page similarity pruning
     - [x] Implement ranking, disambiguation filtering, and topic clustering logic
-- [ ] Task: Implement Topological Sorting and Section Grouping
-    - [ ] Write tests verifying cycle detection and topological ordering of nodes by prerequisites
-    - [ ] Implement the DAG assembly and section grouping logic ("Foundations", "Core Concepts", "Applications", "Advanced")
+- [x] Task: Implement Topological Sorting and Section Grouping (4de61d5)
+    - [x] Write tests verifying cycle detection and topological ordering of nodes by prerequisites
+    - [x] Implement the DAG assembly and section grouping logic ("Foundations", "Core Concepts", "Applications", "Advanced")
 - [ ] Task: Conductor - User Manual Verification 'Phase 4: Pipeline Core Algorithms (Graph Traversal & Ranking)' (Protocol in workflow.md)
 
 ---
