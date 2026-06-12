@@ -68,9 +68,9 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 - [x] Task: Create GenerateSyllabusPipeline use case (05771d1)
     - [x] Write integration tests for the full pipeline orchestration use case
     - [x] Implement the `generateSyllabusPipeline` use case in `src/application/usecases/`
-- [ ] Task: Create SaveSyllabus use case
-    - [ ] Write tests for saving the syllabus topics to the database
-    - [ ] Implement `saveSyllabus` use case mapping DAG nodes to `syllabus_topics` table entries
+- [x] Task: Create SaveSyllabus use case (dd5a8cc)
+    - [x] Write tests for saving the syllabus topics to the database
+    - [x] Implement `saveSyllabus` use case mapping DAG nodes to `syllabus_topics` table entries
 - [ ] Task: Conductor - User Manual Verification 'Phase 5: Use Cases and Application Layer Integration' (Protocol in workflow.md)
 
 ---
