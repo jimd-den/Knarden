@@ -77,9 +77,9 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 
 ## Phase 6: UI Presentation Layer
 
-- [ ] Task: Implement Syllabus Generation UI components
-    - [ ] Write component tests for syllabus preview and section layout
-    - [ ] Create `SyllabusPreview` component in `src/presentation/components/`
+- [x] Task: Implement Syllabus Generation UI components (7e1ccfc)
+    - [x] Write component tests for syllabus preview and section layout
+    - [x] Create `SyllabusPreview` component in `src/presentation/components/`
 - [ ] Task: Integrate Syllabus Generator in Plot Screen
     - [ ] Add the "Generate Syllabus" flow to `src/app/plot/[goalId].tsx`, showing progress, preview modal, and save action
 - [ ] Task: Conductor - User Manual Verification 'Phase 6: UI Presentation Layer' (Protocol in workflow.md)
