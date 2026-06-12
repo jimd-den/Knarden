@@ -44,7 +44,7 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 
 ---
 
-## Phase 4: Pipeline Core Algorithms (Graph Traversal & Ranking)
+## Phase 4: Pipeline Core Algorithms (Graph Traversal & Ranking) [checkpoint: 37ee067]
 
 - [x] Task: Implement Prompt Understanding and Wikipedia Resolution layers (7d37f75)
     - [x] Write unit tests for prompting and seed page resolution
@@ -58,7 +58,8 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 - [x] Task: Implement Topological Sorting and Section Grouping (4de61d5)
     - [x] Write tests verifying cycle detection and topological ordering of nodes by prerequisites
     - [x] Implement the DAG assembly and section grouping logic ("Foundations", "Core Concepts", "Applications", "Advanced")
-- [ ] Task: Conductor - User Manual Verification 'Phase 4: Pipeline Core Algorithms (Graph Traversal & Ranking)' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 4: Pipeline Core Algorithms (Graph Traversal & Ranking)' (Protocol in workflow.md) (37ee067)
+
 
 ---
 
