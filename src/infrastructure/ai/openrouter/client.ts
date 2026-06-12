@@ -56,11 +56,26 @@ export interface OpenRouterClient {
     schema: ZodType<T>;
     temperature?: number;
   }): Promise<T>;
+  fetchModels(): Promise<{ id: string; name: string; isFree: boolean }[]>;
 }
 
 interface ChatResponse {
   choices?: { message?: { content?: string } }[];
   error?: { message?: string };
+}
+
+/** Helper for clean architecture rule 5 (Observability & Telemetry) */
+function logTelemetry(funcName: string, args: Record<string, any>, result?: any, error?: any) {
+  const timestamp = new Date().toISOString();
+  if (error) {
+    console.error(
+      `[${timestamp}] [Telemetry] ${funcName} failed. Args: ${JSON.stringify(args)}. Error: ${error instanceof Error ? error.message : error}`
+    );
+  } else {
+    console.log(
+      `[${timestamp}] [Telemetry] ${funcName} succeeded. Args: ${JSON.stringify(args)}. Result: ${JSON.stringify(result)}`
+    );
+  }
 }
 
 export function makeOpenRouterClient(apiKey: string): OpenRouterClient {
@@ -138,6 +153,69 @@ export function makeOpenRouterClient(apiKey: string): OpenRouterClient {
         `The model's reply was not in the expected format. (${lastError instanceof Error ? lastError.message : 'parse error'})`,
         true,
       );
+    },
+
+    async fetchModels() {
+      const funcName = 'fetchModels';
+      const args = { hasApiKey: !!apiKey };
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json',
+      };
+      if (apiKey) {
+        headers['Authorization'] = `Bearer ${apiKey}`;
+      }
+
+      try {
+        const res = await fetch('https://openrouter.ai/api/v1/models', {
+          method: 'GET',
+          headers,
+        });
+
+        if (!res.ok) {
+          throw new Error(`OpenRouter returned an error status (${res.status})`);
+        }
+
+        const payload = await res.json() as {
+          data?: {
+            id: string;
+            name?: string;
+            pricing?: {
+              prompt?: string | number;
+              completion?: string | number;
+            };
+          }[];
+        };
+
+        const rawModels = payload.data || [];
+        const models = rawModels.map((m) => {
+          const promptPrice = m.pricing?.prompt;
+          const completionPrice = m.pricing?.completion;
+          
+          // A model is free if prompt and completion price are strictly 0.
+          const isFree =
+            (promptPrice === '0' || Number(promptPrice) === 0) &&
+            (completionPrice === '0' || Number(completionPrice) === 0);
+
+          return {
+            id: m.id,
+            name: m.name || m.id,
+            isFree,
+          };
+        });
+
+        // Sort: free models first, then alphabetically by name.
+        const sorted = models.sort((a, b) => {
+          if (a.isFree && !b.isFree) return -1;
+          if (!a.isFree && b.isFree) return 1;
+          return a.name.localeCompare(b.name);
+        });
+
+        logTelemetry(funcName, args, { count: sorted.length });
+        return sorted;
+      } catch (err) {
+        logTelemetry(funcName, args, undefined, err);
+        throw err;
+      }
     },
   };
 }

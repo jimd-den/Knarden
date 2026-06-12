@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import type { ModelInfo } from '@/application/ports/ai';
 import type { AdapterMode } from '@/application/ports/system';
 import { resolveAiPorts } from '@/composition/container';
 import { useServices, useSetAiPorts } from '@/composition/ServicesProvider';
@@ -76,12 +77,52 @@ function TutorSettings() {
   const [keyDraft, setKeyDraft] = useState('');
   const [saved, setSaved] = useState(false);
 
+  const [selectedModel, setSelectedModel] = useState<string>('default');
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchTrigger, setFetchTrigger] = useState(0);
+
   useEffect(() => {
     void (async () => {
       setMode(await services.settings.getAdapterMode());
-      setHasKey((await services.settings.getOpenRouterKey()) !== null);
+      const keySaved = (await services.settings.getOpenRouterKey()) !== null;
+      setHasKey(keySaved);
+
+      const model = await services.settings.getModel();
+      setSelectedModel(model);
     })();
   }, [services]);
+
+  useEffect(() => {
+    if (mode !== 'openrouter') return;
+
+    let active = true;
+    void (async () => {
+      setLoadingModels(true);
+      setFetchError(null);
+      try {
+        const apiKey = await services.settings.getOpenRouterKey();
+        const list = await services.fetchModels(apiKey);
+        if (active) {
+          setModels(list);
+        }
+      } catch (err) {
+        if (active) {
+          setFetchError(err instanceof Error ? err.message : String(err));
+        }
+      } finally {
+        if (active) {
+          setLoadingModels(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [mode, hasKey, fetchTrigger, services]);
 
   const applyMode = async (next: AdapterMode) => {
     await services.settings.setAdapterMode(next);
@@ -97,6 +138,16 @@ function TutorSettings() {
     setSaved(true);
     if (trimmed) await applyMode('openrouter');
     else await applyMode('mock');
+  };
+
+  const applyModel = async (modelId: string) => {
+    await services.settings.setModel(modelId);
+    setAiPorts(await resolveAiPorts(services.settings));
+  };
+
+  const handleSelectModel = (modelId: string) => {
+    setSelectedModel(modelId);
+    void applyModel(modelId);
   };
 
   return (
@@ -141,6 +192,178 @@ function TutorSettings() {
           {saved ? 'Saved' : keyDraft.trim() ? 'Save key' : hasKey ? 'Remove key' : 'Save key'}
         </AppText>
       </Pressable>
+
+      {mode === 'openrouter' && (
+        <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
+          <AppText role="label" color="textSecondary">
+            Model Selection
+          </AppText>
+
+          <AppTextInput
+            placeholder="Search models..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+
+          {loadingModels && (
+            <AppText role="utility" color="textSecondary" style={{ marginTop: theme.spacing.xs }}>
+              Loading models...
+            </AppText>
+          )}
+
+          {fetchError && (
+            <View style={{ gap: theme.spacing.xs, marginTop: theme.spacing.xs }}>
+              <AppText role="utility" color="warning">
+                Could not fetch latest models: {fetchError}
+              </AppText>
+              <Pressable onPress={() => setFetchTrigger((t) => t + 1)} style={{ paddingVertical: theme.spacing.xs }}>
+                <AppText role="utility" color="accent" style={{ fontWeight: 'bold' }}>
+                  Tap to retry
+                </AppText>
+              </Pressable>
+            </View>
+          )}
+
+          {!loadingModels && !fetchError && (
+            <View style={{ gap: theme.spacing.xs, marginTop: theme.spacing.xs }}>
+              {(() => {
+                const query = searchQuery.trim().toLowerCase();
+
+                // Build option for Claude optimized default
+                const defaultOption = {
+                  id: 'default',
+                  name: 'Claude (optimized defaults)',
+                  isFree: false,
+                };
+
+                // Filter models based on query (fuzzy find match on name or id)
+                const filtered = models.filter(
+                  (m) =>
+                    m.name.toLowerCase().includes(query) ||
+                    m.id.toLowerCase().includes(query)
+                );
+
+                // Prepend default option if it matches query
+                const matchesDefault =
+                  defaultOption.name.toLowerCase().includes(query) ||
+                  defaultOption.id.toLowerCase().includes(query);
+
+                const listWithDefault = matchesDefault ? [defaultOption, ...filtered] : filtered;
+
+                // Ensure the selected custom model is visible in the list if it's not in the filtered list
+                if (
+                  selectedModel &&
+                  selectedModel !== 'default' &&
+                  !listWithDefault.some((m) => m.id === selectedModel)
+                ) {
+                  const selectedName = selectedModel.split('/').pop() || selectedModel;
+                  if (
+                    !query ||
+                    selectedModel.toLowerCase().includes(query) ||
+                    selectedName.toLowerCase().includes(query)
+                  ) {
+                    listWithDefault.push({
+                      id: selectedModel,
+                      name: `Custom Model (${selectedModel})`,
+                      isFree: false,
+                    });
+                  }
+                }
+
+                // If query is not empty and doesn't exactly match any model ID,
+                // offer a "Use custom model ID" option
+                const exactMatch = listWithDefault.some(
+                  (m) => m.id.toLowerCase() === query
+                );
+                if (query.length > 0 && !exactMatch) {
+                  listWithDefault.push({
+                    id: searchQuery.trim(),
+                    name: `Use custom model ID: ${searchQuery.trim()}`,
+                    isFree: false,
+                  });
+                }
+
+                const displayed = listWithDefault.slice(0, 15);
+
+                if (displayed.length === 0) {
+                  return (
+                    <AppText role="utility" color="textSecondary" style={{ textAlign: 'center', padding: theme.spacing.sm }}>
+                      {"No models found matching \"" + searchQuery + "\""}
+                    </AppText>
+                  );
+                }
+
+                return (
+                  <View style={{ gap: theme.spacing.xs }}>
+                    {displayed.map((m) => {
+                      const active = selectedModel === m.id;
+                      return (
+                        <Pressable
+                          key={m.id}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          onPress={() => handleSelectModel(m.id)}
+                          style={{
+                            padding: theme.spacing.sm,
+                            borderRadius: theme.radius.md,
+                            borderWidth: 1,
+                            borderColor: active ? theme.colors.accent : theme.colors.outline,
+                            backgroundColor: active ? theme.colors.accent + '12' : theme.colors.surface,
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <View style={{ flex: 1, marginRight: theme.spacing.sm }}>
+                            <AppText role="body" color="textPrimary" style={{ fontWeight: active ? 'bold' : 'normal' }}>
+                              {m.name}
+                            </AppText>
+                            {m.id !== 'default' && (
+                              <AppText role="utility" color="textSecondary">
+                                {m.id}
+                              </AppText>
+                            )}
+                          </View>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
+                            {m.isFree && (
+                              <View
+                                style={{
+                                  backgroundColor: theme.colors.success + '1A',
+                                  borderColor: theme.colors.success,
+                                  borderWidth: 1,
+                                  borderRadius: theme.radius.sm,
+                                  paddingHorizontal: theme.spacing.xs,
+                                  paddingVertical: 2,
+                                }}
+                              >
+                                <AppText role="utility" color="success" style={{ fontSize: 10, fontWeight: 'bold' }}>
+                                  FREE
+                                </AppText>
+                              </View>
+                            )}
+                            {active && (
+                              <AppText role="utility" color="accent" style={{ fontWeight: 'bold' }}>
+                                ✓
+                              </AppText>
+                            )}
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                    {listWithDefault.length > 15 && (
+                      <AppText role="utility" color="textSecondary" style={{ textAlign: 'center', marginTop: theme.spacing.xs }}>
+                        Showing top 15 matches. Keep typing to refine...
+                      </AppText>
+                    )}
+                  </View>
+                );
+              })()}
+            </View>
+          )}
+        </View>
+      )}
     </View>
   );
 }

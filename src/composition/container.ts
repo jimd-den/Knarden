@@ -1,9 +1,10 @@
-import type { AiPorts } from '../application/ports/ai';
+import type { AiPorts, ModelProviderPort } from '../application/ports/ai';
 import type { SettingsPort } from '../application/ports/system';
 import { makeOpenRouterAiPorts } from '../infrastructure/ai/openrouter/adapters';
 import { makeAddSource } from '../application/usecases/add-source';
 import { makeAdvanceSentence } from '../application/usecases/advance-sentence';
 import { makeCaptureNote } from '../application/usecases/capture-note';
+import { makeFetchModels } from '../application/usecases/fetch-models';
 import { makeGenerateQuestions } from '../application/usecases/generate-questions';
 import { makeGetGardenOverview } from '../application/usecases/get-garden-overview';
 import { makeGetReadingSession } from '../application/usecases/get-reading-session';
@@ -18,6 +19,8 @@ import { mockGoalPlanner } from '../infrastructure/ai/mock/goal-planner.adapter'
 import { mockPassageTutor } from '../infrastructure/ai/mock/passage-tutor.adapter';
 import { mockQuestionEngine } from '../infrastructure/ai/mock/question-engine.adapter';
 import { mockRecallEvaluator } from '../infrastructure/ai/mock/recall-evaluator.adapter';
+import { mockModelProvider } from '../infrastructure/ai/mock/model-provider.adapter';
+import { makeOpenRouterClient } from '../infrastructure/ai/openrouter/client';
 import type { Db } from '../infrastructure/db/client';
 import {
   makeAttemptRepo,
@@ -77,6 +80,23 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
   const clock = expoClock;
   const ids = expoIds;
 
+  // Design Pattern: Strategy Pattern.
+  // We use the Strategy Pattern here to dynamically select between the live OpenRouter client 
+  // and the mock model provider strategies at runtime based on the AdapterMode settings. 
+  // This allows the usecase to remain completely decoupled from the runtime mode changes.
+  const dynamicModelProvider: ModelProviderPort = {
+    async fetchModels(apiKey?: string | null) {
+      const mode = await secureSettings.getAdapterMode();
+      if (mode === 'openrouter') {
+        const client = makeOpenRouterClient(apiKey || '');
+        return client.fetchModels();
+      }
+      return mockModelProvider.fetchModels(apiKey);
+    }
+  };
+
+  const fetchModels = makeFetchModels({ modelProvider: dynamicModelProvider });
+
   return {
     clock,
     settings: secureSettings,
@@ -115,6 +135,7 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
       clock,
     }),
     getReviewQueue: makeGetReviewQueue({ masteryRepo, questionRepo, goalRepo, clock }),
+    fetchModels,
   };
 }
 

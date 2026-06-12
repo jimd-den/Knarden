@@ -64,3 +64,13 @@ export interface AiPorts {
   questionEngine: QuestionEnginePort;
   recallEvaluator: RecallEvaluatorPort;
 }
+
+export interface ModelInfo {
+  id: string;
+  name: string;
+  isFree: boolean;
+}
+
+export interface ModelProviderPort {
+  fetchModels(apiKey?: string | null): Promise<ModelInfo[]>;
+}
