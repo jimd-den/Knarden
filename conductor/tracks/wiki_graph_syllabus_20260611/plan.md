@@ -19,8 +19,8 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 
 ## Phase 2: Model Selection and Settings UI
 
-- [ ] Task: Implement model selection settings and wiring
-    - [ ] Write unit tests for SettingsPort and secureSettings model profile support
+- [~] Task: Implement model selection settings and wiring
+    - [~] Write unit tests for SettingsPort and secureSettings model profile support
     - [ ] Update `SettingsPort` interface and implement `modelProfile` setting in `secureSettings`
     - [ ] Write tests confirming `makeOpenRouterAiPorts` uses the selected model profile
     - [ ] Update `resolveAiPorts` and `makeOpenRouterAiPorts` to support the selected profile
