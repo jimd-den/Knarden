@@ -49,9 +49,9 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 - [x] Task: Implement Prompt Understanding and Wikipedia Resolution layers (7d37f75)
     - [x] Write unit tests for prompting and seed page resolution
     - [x] Implement the Prompt Understanding & Resolution services
-- [~] Task: Implement Graph Traversal and Crawling
-    - [~] Write tests verifying category and link expansion logic with depth limits
-    - [ ] Implement BFS graph expansion logic in `src/domain/services/graph-expansion.ts`
+- [x] Task: Implement Graph Traversal and Crawling (548878c)
+    - [x] Write tests verifying category and link expansion logic with depth limits
+    - [x] Implement BFS graph expansion logic in `src/domain/services/graph-expansion.ts`
 - [ ] Task: Implement Scoring, Pruning, and Clustering
     - [ ] Write tests confirming outline page matching, link centrality calculation, and page similarity pruning
     - [ ] Implement ranking, disambiguation filtering, and topic clustering logic
