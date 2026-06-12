@@ -17,16 +17,30 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 
 ---
 
-## Phase 2: MediaWiki Adapter & API client
+## Phase 2: Model Selection and Settings UI
+
+- [ ] Task: Implement model selection settings and wiring
+    - [ ] Write unit tests for SettingsPort and secureSettings model profile support
+    - [ ] Update `SettingsPort` interface and implement `modelProfile` setting in `secureSettings`
+    - [ ] Write tests confirming `makeOpenRouterAiPorts` uses the selected model profile
+    - [ ] Update `resolveAiPorts` and `makeOpenRouterAiPorts` to support the selected profile
+- [ ] Task: Add Model Profile selector in Settings Screen
+    - [ ] Write UI unit/snapshot tests for the Settings screen choice list
+    - [ ] Implement the Model Profile Choice selector in `src/app/settings.tsx`
+- [ ] Task: Conductor - User Manual Verification 'Phase 2: Model Selection and Settings UI' (Protocol in workflow.md)
+
+---
+
+## Phase 3: MediaWiki Adapter & API client
 
 - [ ] Task: Implement Wikipedia API Adapter
     - [ ] Write mock and unit tests in `src/infrastructure/ai/__tests__/mediawiki.test.ts` for search, category fetching, and link crawling
     - [ ] Implement the HTTP Wikipedia client using native fetch in `src/infrastructure/content/mediawiki.ts`
-- [ ] Task: Conductor - User Manual Verification 'Phase 2: MediaWiki Adapter & API client' (Protocol in workflow.md)
+- [ ] Task: Conductor - User Manual Verification 'Phase 3: MediaWiki Adapter & API client' (Protocol in workflow.md)
 
 ---
 
-## Phase 3: Pipeline Core Algorithms (Graph Traversal & Ranking)
+## Phase 4: Pipeline Core Algorithms (Graph Traversal & Ranking)
 
 - [ ] Task: Implement Prompt Understanding and Wikipedia Resolution layers
     - [ ] Write unit tests for prompting and seed page resolution
@@ -40,11 +54,11 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 - [ ] Task: Implement Topological Sorting and Section Grouping
     - [ ] Write tests verifying cycle detection and topological ordering of nodes by prerequisites
     - [ ] Implement the DAG assembly and section grouping logic ("Foundations", "Core Concepts", "Applications", "Advanced")
-- [ ] Task: Conductor - User Manual Verification 'Phase 3: Pipeline Core Algorithms (Graph Traversal & Ranking)' (Protocol in workflow.md)
+- [ ] Task: Conductor - User Manual Verification 'Phase 4: Pipeline Core Algorithms (Graph Traversal & Ranking)' (Protocol in workflow.md)
 
 ---
 
-## Phase 4: Use Cases and Application Layer Integration
+## Phase 5: Use Cases and Application Layer Integration
 
 - [ ] Task: Create GenerateSyllabusPipeline use case
     - [ ] Write integration tests for the full pipeline orchestration use case
@@ -52,29 +66,15 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 - [ ] Task: Create SaveSyllabus use case
     - [ ] Write tests for saving the syllabus topics to the database
     - [ ] Implement `saveSyllabus` use case mapping DAG nodes to `syllabus_topics` table entries
-- [ ] Task: Conductor - User Manual Verification 'Phase 4: Use Cases and Application Layer Integration' (Protocol in workflow.md)
+- [ ] Task: Conductor - User Manual Verification 'Phase 5: Use Cases and Application Layer Integration' (Protocol in workflow.md)
 
 ---
 
-## Phase 5: UI Presentation Layer
+## Phase 6: UI Presentation Layer
 
 - [ ] Task: Implement Syllabus Generation UI components
     - [ ] Write component tests for syllabus preview and section layout
     - [ ] Create `SyllabusPreview` component in `src/presentation/components/`
 - [ ] Task: Integrate Syllabus Generator in Plot Screen
     - [ ] Add the "Generate Syllabus" flow to `src/app/plot/[goalId].tsx`, showing progress, preview modal, and save action
-- [ ] Task: Conductor - User Manual Verification 'Phase 5: UI Presentation Layer' (Protocol in workflow.md)
-
----
-
-## Phase 6: Model Selection and Settings UI
-
-- [ ] Task: Implement model selection settings and wiring
-    - [ ] Write unit tests for SettingsPort and secureSettings model profile support
-    - [ ] Update `SettingsPort` interface and implement `modelProfile` setting in `secureSettings`
-    - [ ] Write tests confirming `makeOpenRouterAiPorts` uses the selected model profile
-    - [ ] Update `resolveAiPorts` and `makeOpenRouterAiPorts` to support the selected profile
-- [ ] Task: Add Model Profile selector in Settings Screen
-    - [ ] Write UI unit/snapshot tests for the Settings screen choice list
-    - [ ] Implement the Model Profile Choice selector in `src/app/settings.tsx`
-- [ ] Task: Conductor - User Manual Verification 'Phase 6: Model Selection and Settings UI' (Protocol in workflow.md)
+- [ ] Task: Conductor - User Manual Verification 'Phase 6: UI Presentation Layer' (Protocol in workflow.md)
