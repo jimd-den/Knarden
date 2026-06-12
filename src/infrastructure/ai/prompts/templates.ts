@@ -60,3 +60,9 @@ Never mark something right that the answer does not actually contain.`,
       .map((t) => `- ${t}`)
       .join('\n')}\n\nLearner's answer:\n${args.response}`,
 };
+
+export const promptUnderstandingPrompt = {
+  system: `You are a curriculum planner inside a study app. Given a user's learning goal or prompt, break it down into 1 to 5 core search queries for Wikipedia that will yield the foundational and core concept articles needed to build a syllabus. Respond with JSON only:
+{"topics": [string]}`,
+  user: (rawPrompt: string) => `User prompt: ${rawPrompt}`,
+};

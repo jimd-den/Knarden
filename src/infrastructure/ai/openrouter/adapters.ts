@@ -4,12 +4,14 @@ import {
   goalPlanSchema,
   questionsSchema,
   reframeSchema,
+  promptUnderstandingSchema,
 } from '../prompts/schemas';
 import {
   goalPlannerPrompt,
   passageTutorPrompt,
   questionEnginePrompt,
   recallEvaluatorPrompt,
+  promptUnderstandingPrompt,
 } from '../prompts/templates';
 import { defaultModels, makeOpenRouterClient } from './client';
 
@@ -66,6 +68,17 @@ export function makeOpenRouterAiPorts(apiKey: string, model: string = 'default')
           score: result.score,
           feedback: { right: result.right, missing: result.missing, revisit: result.revisit },
         };
+      },
+    },
+    promptUnderstanding: {
+      async understandPrompt(rawPrompt) {
+        const result = await client.completeJson({
+          model: getModel(defaultModels.promptUnderstanding),
+          system: promptUnderstandingPrompt.system,
+          user: promptUnderstandingPrompt.user(rawPrompt),
+          schema: promptUnderstandingSchema,
+        });
+        return result.topics;
       },
     },
   };

@@ -58,11 +58,16 @@ export interface RecallEvaluatorPort {
   }): Promise<EvaluationResult>;
 }
 
+export interface PromptUnderstandingPort {
+  understandPrompt(rawPrompt: string): Promise<string[]>;
+}
+
 export interface AiPorts {
   goalPlanner: GoalPlannerPort;
   passageTutor: PassageTutorPort;
   questionEngine: QuestionEnginePort;
   recallEvaluator: RecallEvaluatorPort;
+  promptUnderstanding: PromptUnderstandingPort;
 }
 
 export interface ModelInfo {

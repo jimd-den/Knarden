@@ -8,6 +8,7 @@ export const defaultModels = {
   passageTutor: 'anthropic/claude-haiku-4.5',
   questionEngine: 'anthropic/claude-haiku-4.5',
   recallEvaluator: 'anthropic/claude-haiku-4.5',
+  promptUnderstanding: 'anthropic/claude-haiku-4.5',
 } as const;
 
 export type ModelProfile = 'anthropic' | 'deepseek' | 'gemini';

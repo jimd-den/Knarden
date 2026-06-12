@@ -20,7 +20,10 @@ import { mockPassageTutor } from '../infrastructure/ai/mock/passage-tutor.adapte
 import { mockQuestionEngine } from '../infrastructure/ai/mock/question-engine.adapter';
 import { mockRecallEvaluator } from '../infrastructure/ai/mock/recall-evaluator.adapter';
 import { mockModelProvider } from '../infrastructure/ai/mock/model-provider.adapter';
+import { mockPromptUnderstanding } from '../infrastructure/ai/mock/prompt-understanding.adapter';
 import { makeOpenRouterClient } from '../infrastructure/ai/openrouter/client';
+import { makeWikipediaResolutionService } from '../application/services/wikipedia-resolution';
+import { makeMediaWikiClient } from '../infrastructure/content/mediawiki';
 import type { Db } from '../infrastructure/db/client';
 import {
   makeAttemptRepo,
@@ -47,6 +50,7 @@ export const mockAiPorts: AiPorts = {
   passageTutor: mockPassageTutor,
   questionEngine: mockQuestionEngine,
   recallEvaluator: mockRecallEvaluator,
+  promptUnderstanding: mockPromptUnderstanding,
 };
 
 /**
@@ -136,6 +140,10 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
     }),
     getReviewQueue: makeGetReviewQueue({ masteryRepo, questionRepo, goalRepo, clock }),
     fetchModels,
+    wikipediaResolution: makeWikipediaResolutionService({
+      promptUnderstanding: ai.promptUnderstanding,
+      mediawiki: makeMediaWikiClient(),
+    }),
   };
 }
 

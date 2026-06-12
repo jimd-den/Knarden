@@ -41,3 +41,7 @@ export const evaluationSchema = z.object({
   missing: z.array(z.string()),
   revisit: z.array(z.string()),
 });
+
+export const promptUnderstandingSchema = z.object({
+  topics: z.array(z.string().min(1)).min(1).max(5),
+});
