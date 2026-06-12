@@ -37,9 +37,9 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 
 ## Phase 3: MediaWiki Adapter & API client
 
-- [~] Task: Implement Wikipedia API Adapter
-    - [~] Write mock and unit tests in `src/infrastructure/ai/__tests__/mediawiki.test.ts` for search, category fetching, and link crawling
-    - [ ] Implement the HTTP Wikipedia client using native fetch in `src/infrastructure/content/mediawiki.ts`
+- [x] Task: Implement Wikipedia API Adapter (30a8e48)
+    - [x] Write mock and unit tests in `src/infrastructure/content/__tests__/mediawiki.test.ts` for search, category fetching, and link crawling
+    - [x] Implement the HTTP Wikipedia client using native fetch in `src/infrastructure/content/mediawiki.ts`
 - [ ] Task: Conductor - User Manual Verification 'Phase 3: MediaWiki Adapter & API client' (Protocol in workflow.md)
 
 ---
