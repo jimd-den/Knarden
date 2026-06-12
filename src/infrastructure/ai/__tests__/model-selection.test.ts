@@ -8,71 +8,38 @@ jest.mock('../openrouter/client', () => ({
     questionEngine: 'anthropic/claude-haiku-4.5',
     recallEvaluator: 'anthropic/claude-haiku-4.5',
   },
-  modelProfiles: {
-    anthropic: {
-      goalPlanner: 'anthropic/claude-3.5-sonnet',
-      passageTutor: 'anthropic/claude-3.5-haiku',
-      questionEngine: 'anthropic/claude-3.5-haiku',
-      recallEvaluator: 'anthropic/claude-3.5-haiku',
-    },
-    deepseek: {
-      goalPlanner: 'deepseek/deepseek-r1',
-      passageTutor: 'deepseek/deepseek-chat',
-      questionEngine: 'deepseek/deepseek-chat',
-      recallEvaluator: 'deepseek/deepseek-chat',
-    },
-    gemini: {
-      goalPlanner: 'google/gemini-2.5-pro',
-      passageTutor: 'google/gemini-2.0-flash-001',
-      questionEngine: 'google/gemini-2.0-flash-001',
-      recallEvaluator: 'google/gemini-2.0-flash-001',
-    }
-  },
   makeOpenRouterClient: jest.fn(() => ({
     completeJson: mockCompleteJson,
   })),
 }));
 
-describe('model profile routing in OpenRouter adapters', () => {
+describe('OpenRouter adapter model overrides', () => {
   beforeEach(() => {
     mockCompleteJson.mockReset();
   });
 
-  it('uses default anthropic models when profile is anthropic or undefined', async () => {
-    const ports = makeOpenRouterAiPorts('test-key', 'anthropic');
+  it('uses default models when model is default or undefined', async () => {
+    const ports = makeOpenRouterAiPorts('test-key', 'default');
     mockCompleteJson.mockResolvedValue({ outcomeStatement: 'test', miniGoals: [] });
 
     await ports.goalPlanner.planGoal('test goal');
 
     expect(mockCompleteJson).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'anthropic/claude-3.5-sonnet',
+        model: 'anthropic/claude-sonnet-4.5',
       })
     );
   });
 
-  it('routes to deepseek models when profile is deepseek', async () => {
-    const ports = makeOpenRouterAiPorts('test-key', 'deepseek');
+  it('overrides all ports with the selected custom model', async () => {
+    const ports = makeOpenRouterAiPorts('test-key', 'google/gemini-2.5-flash:free');
     mockCompleteJson.mockResolvedValue({ outcomeStatement: 'test', miniGoals: [] });
 
     await ports.goalPlanner.planGoal('test goal');
 
     expect(mockCompleteJson).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'deepseek/deepseek-r1',
-      })
-    );
-  });
-
-  it('routes to gemini models when profile is gemini', async () => {
-    const ports = makeOpenRouterAiPorts('test-key', 'gemini');
-    mockCompleteJson.mockResolvedValue({ outcomeStatement: 'test', miniGoals: [] });
-
-    await ports.goalPlanner.planGoal('test goal');
-
-    expect(mockCompleteJson).toHaveBeenCalledWith(
-      expect.objectContaining({
-        model: 'google/gemini-2.5-pro',
+        model: 'google/gemini-2.5-flash:free',
       })
     );
   });

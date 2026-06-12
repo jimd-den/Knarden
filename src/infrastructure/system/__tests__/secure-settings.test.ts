@@ -12,21 +12,21 @@ jest.mock('expo-secure-store', () => ({
 
 import { secureSettings } from '../secure-settings';
 
-describe('secureSettings model profile support', () => {
+describe('secureSettings model support', () => {
   beforeEach(() => {
     mockStore.clear();
   });
 
-  it('defaults to anthropic model profile when unset', async () => {
-    const defaultProfile = await secureSettings.getModelProfile();
-    expect(defaultProfile).toBe('anthropic');
+  it('defaults to default model when unset', async () => {
+    const defaultModel = await secureSettings.getModel();
+    expect(defaultModel).toBe('default');
   });
 
-  it('can set and retrieve the model profile', async () => {
-    await secureSettings.setModelProfile('deepseek');
-    expect(await secureSettings.getModelProfile()).toBe('deepseek');
+  it('can set and retrieve a specific model ID', async () => {
+    await secureSettings.setModel('google/gemini-2.5-flash:free');
+    expect(await secureSettings.getModel()).toBe('google/gemini-2.5-flash:free');
 
-    await secureSettings.setModelProfile('gemini');
-    expect(await secureSettings.getModelProfile()).toBe('gemini');
+    await secureSettings.setModel('deepseek/deepseek-r1:free');
+    expect(await secureSettings.getModel()).toBe('deepseek/deepseek-r1:free');
   });
 });

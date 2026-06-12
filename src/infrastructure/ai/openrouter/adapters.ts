@@ -11,18 +11,19 @@ import {
   questionEnginePrompt,
   recallEvaluatorPrompt,
 } from '../prompts/templates';
-import { ModelProfile, modelProfiles, makeOpenRouterClient } from './client';
+import { defaultModels, makeOpenRouterClient } from './client';
 
 /** The four AI task ports backed by OpenRouter. */
-export function makeOpenRouterAiPorts(apiKey: string, profile: ModelProfile = 'anthropic'): AiPorts {
+export function makeOpenRouterAiPorts(apiKey: string, model: string = 'default'): AiPorts {
   const client = makeOpenRouterClient(apiKey);
-  const models = modelProfiles[profile] ?? modelProfiles.anthropic;
+  const isDefault = model === 'default' || !model;
+  const getModel = (fallback: string) => (isDefault ? fallback : model);
 
   return {
     goalPlanner: {
       async planGoal(rawGoal) {
         return client.completeJson({
-          model: models.goalPlanner,
+          model: getModel(defaultModels.goalPlanner),
           system: goalPlannerPrompt.system,
           user: goalPlannerPrompt.user(rawGoal),
           schema: goalPlanSchema,
@@ -32,7 +33,7 @@ export function makeOpenRouterAiPorts(apiKey: string, profile: ModelProfile = 'a
     passageTutor: {
       async reframe(req) {
         const result = await client.completeJson({
-          model: models.passageTutor,
+          model: getModel(defaultModels.passageTutor),
           system: passageTutorPrompt.system(req.mode),
           user: passageTutorPrompt.user(req),
           schema: reframeSchema,
@@ -43,7 +44,7 @@ export function makeOpenRouterAiPorts(apiKey: string, profile: ModelProfile = 'a
     questionEngine: {
       async generateQuestions(req) {
         const result = await client.completeJson({
-          model: models.questionEngine,
+          model: getModel(defaultModels.questionEngine),
           system: questionEnginePrompt.system,
           user: questionEnginePrompt.user(req),
           schema: questionsSchema,
@@ -55,7 +56,7 @@ export function makeOpenRouterAiPorts(apiKey: string, profile: ModelProfile = 'a
     recallEvaluator: {
       async evaluate(req) {
         const result = await client.completeJson({
-          model: models.recallEvaluator,
+          model: getModel(defaultModels.recallEvaluator),
           system: recallEvaluatorPrompt.system,
           user: recallEvaluatorPrompt.user(req),
           schema: evaluationSchema,
