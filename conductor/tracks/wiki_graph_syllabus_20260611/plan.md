@@ -64,3 +64,17 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 - [ ] Task: Integrate Syllabus Generator in Plot Screen
     - [ ] Add the "Generate Syllabus" flow to `src/app/plot/[goalId].tsx`, showing progress, preview modal, and save action
 - [ ] Task: Conductor - User Manual Verification 'Phase 5: UI Presentation Layer' (Protocol in workflow.md)
+
+---
+
+## Phase 6: Model Selection and Settings UI
+
+- [ ] Task: Implement model selection settings and wiring
+    - [ ] Write unit tests for SettingsPort and secureSettings model profile support
+    - [ ] Update `SettingsPort` interface and implement `modelProfile` setting in `secureSettings`
+    - [ ] Write tests confirming `makeOpenRouterAiPorts` uses the selected model profile
+    - [ ] Update `resolveAiPorts` and `makeOpenRouterAiPorts` to support the selected profile
+- [ ] Task: Add Model Profile selector in Settings Screen
+    - [ ] Write UI unit/snapshot tests for the Settings screen choice list
+    - [ ] Implement the Model Profile Choice selector in `src/app/settings.tsx`
+- [ ] Task: Conductor - User Manual Verification 'Phase 6: Model Selection and Settings UI' (Protocol in workflow.md)
