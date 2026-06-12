@@ -59,6 +59,29 @@ describe('MediaWiki Wikipedia API Adapter', () => {
     ]);
   });
 
+  it('sends a user-agent and accept header on API requests', async () => {
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ query: { search: [] } }),
+    });
+    global.fetch = mockFetch as any;
+
+    const client = makeMediaWikiClient();
+    await client.search('computer science');
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('action=query'),
+      expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({
+          'User-Agent': expect.stringContaining('Knarden'),
+          Accept: 'application/json',
+        }),
+      })
+    );
+  });
+
   it('retrieves categories and links for a page', async () => {
     const mockQueryResponse = {
       query: {

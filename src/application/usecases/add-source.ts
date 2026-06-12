@@ -11,6 +11,8 @@ export interface AddSourceInput {
   title: string;
   kind: SourceKind;
   attribution: string;
+  /** For Wikipedia sources: the canonical page URL for CC BY-SA compliance. */
+  wikipediaUrl?: string;
   /** Sections in reading order. Pasted text arrives as one untitled section. */
   sections: { title: string; text: string }[];
 }
@@ -27,6 +29,7 @@ export function makeAddSource(deps: {
       title: input.title.trim(),
       kind: input.kind,
       attribution: input.attribution.trim(),
+      wikipediaUrl: input.wikipediaUrl ?? null,
       createdAt: deps.clock.now(),
     };
 

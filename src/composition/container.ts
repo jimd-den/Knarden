@@ -2,6 +2,7 @@ import type { AiPorts, ModelProviderPort } from '../application/ports/ai';
 import type { SettingsPort } from '../application/ports/system';
 import { makeOpenRouterAiPorts } from '../infrastructure/ai/openrouter/adapters';
 import { makeAddSource } from '../application/usecases/add-source';
+import { makeAddWikipediaSource } from '../application/usecases/add-wikipedia-source';
 import { makeAdvanceSentence } from '../application/usecases/advance-sentence';
 import { makeCaptureNote } from '../application/usecases/capture-note';
 import { makeFetchModels } from '../application/usecases/fetch-models';
@@ -73,6 +74,9 @@ export async function resolveAiPorts(settings: SettingsPort): Promise<AiPorts> {
 export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
   const goalRepo = makeGoalRepo(db);
   const miniGoalRepo = makeMiniGoalRepo(db);
+  // Created once and shared between the resolution service and the new
+  // addWikipediaSource use case to avoid duplicate adapter instances.
+  const mediawikiClient = makeMediaWikiClient();
   const sourceRepo = makeSourceRepo(db);
   const passageRepo = makePassageRepo(db);
   const noteRepo = makeNoteRepo(db);
@@ -118,6 +122,7 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
       clock,
     }),
     addSource: makeAddSource({ sourceRepo, ids, clock }),
+    addWikipediaSource: makeAddWikipediaSource({ mediawiki: mediawikiClient, sourceRepo, ids, clock }),
     getReadingSession: makeGetReadingSession({ sourceRepo, passageRepo, readingProgressRepo }),
     advanceSentence: makeAdvanceSentence({ readingProgressRepo, clock }),
     captureNote: makeCaptureNote({ noteRepo, ids, clock }),
@@ -142,7 +147,7 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
     fetchModels,
     wikipediaResolution: makeWikipediaResolutionService({
       promptUnderstanding: ai.promptUnderstanding,
-      mediawiki: makeMediaWikiClient(),
+      mediawiki: mediawikiClient,
     }),
   };
 }

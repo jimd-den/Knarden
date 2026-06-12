@@ -44,6 +44,7 @@ export const toSource = (r: Row<typeof schema.sources>): Source => ({
   title: r.title,
   kind: r.kind,
   attribution: r.attribution,
+  wikipediaUrl: r.wikipediaUrl ?? null,
   createdAt: r.createdAt,
 });
 

@@ -24,7 +24,7 @@
  * before enqueuing its neighbours. Each guard has a single responsibility.
  */
 
-import type { MediaWikiPort } from '../../application/ports/mediawiki';
+import type { MediaWikiPort } from '../ports/mediawiki';
 
 // ---------------------------------------------------------------------------
 // Exported types

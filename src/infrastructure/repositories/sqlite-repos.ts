@@ -86,6 +86,7 @@ export function makeSourceRepo(db: Db): SourceRepo {
           title: source.title,
           kind: source.kind,
           attribution: source.attribution,
+          wikipediaUrl: source.wikipediaUrl ?? null,
           createdAt: source.createdAt,
         });
         await tx.insert(t.sourceSections).values(

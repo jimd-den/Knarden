@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d1fb8acc-2de5-4a66-a5c2-d01376965380",
-  "prevId": "5cd223fc-1343-425e-a198-936a23e7a620",
+  "id": "9522e299-a21b-4b4f-ae6b-7c6d777d328c",
+  "prevId": "d1fb8acc-2de5-4a66-a5c2-d01376965380",
   "tables": {
     "answer_attempts": {
       "name": "answer_attempts",
@@ -671,6 +671,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "wikipedia_url": {
+          "name": "wikipedia_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "created_at": {

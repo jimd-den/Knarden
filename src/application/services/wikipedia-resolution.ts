@@ -1,5 +1,5 @@
 import type { PromptUnderstandingPort } from '../ports/ai';
-import type { MediaWikiPage, MediaWikiPort } from '../ports/mediawiki';
+import type { MediaWikiPage, MediaWikiPort } from '../../domain/ports/mediawiki';
 
 /**
  * Literate Documentation:
@@ -53,6 +53,26 @@ export function makeWikipediaResolutionService(deps: {
         logTelemetry(funcName, args, undefined, err);
         throw err;
       }
-    }
+    },
+
+    /**
+     * Direct Wikipedia search: passes the user's query straight to the
+     * MediaWiki search API without AI decomposition. Used when the user
+     * explicitly types a topic in the discovery flow and already knows
+     * roughly what they are looking for. Faster and more literal than
+     * resolveSeedPages.
+     */
+    async searchPages(query: string): Promise<MediaWikiPage[]> {
+      const funcName = 'services.wikipediaResolution.searchPages';
+      const args = { query };
+      try {
+        const results = await deps.mediawiki.search(query);
+        logTelemetry(funcName, args, { count: results.length });
+        return results;
+      } catch (err) {
+        logTelemetry(funcName, args, undefined, err);
+        throw err;
+      }
+    },
   };
 }

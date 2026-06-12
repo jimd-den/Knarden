@@ -24,8 +24,10 @@ export const sources = sqliteTable('sources', {
     .notNull()
     .references(() => goals.id),
   title: text('title').notNull(),
-  kind: text('kind', { enum: ['pasted', 'bundled'] }).notNull(),
+  kind: text('kind', { enum: ['pasted', 'bundled', 'wikipedia'] }).notNull(),
   attribution: text('attribution').notNull(),
+  /** Stores the canonical Wikipedia page URL for CC BY-SA compliance. Null for non-Wikipedia sources. */
+  wikipediaUrl: text('wikipedia_url'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });
 

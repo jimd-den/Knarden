@@ -1,6 +1,6 @@
 import { makeWikipediaResolutionService } from '../wikipedia-resolution';
 import type { PromptUnderstandingPort } from '../../../application/ports/ai';
-import type { MediaWikiPort } from '../../../application/ports/mediawiki';
+import type { MediaWikiPort } from '../../../domain/ports/mediawiki';
 
 /**
  * Literate Documentation:
@@ -41,7 +41,9 @@ describe('Wikipedia Resolution Service', () => {
       getCategoriesAndLinks: jest.fn(),
       getCategoryMembers: jest.fn(),
       getPageText: jest.fn(),
+      getPagePlainText: jest.fn(),
     };
+
 
     const service = makeWikipediaResolutionService({
       promptUnderstanding: mockPromptUnderstanding,
@@ -82,7 +84,9 @@ describe('Wikipedia Resolution Service', () => {
       getCategoriesAndLinks: jest.fn(),
       getCategoryMembers: jest.fn(),
       getPageText: jest.fn(),
+      getPagePlainText: jest.fn(),
     };
+
 
     const service = makeWikipediaResolutionService({
       promptUnderstanding: mockPromptUnderstanding,

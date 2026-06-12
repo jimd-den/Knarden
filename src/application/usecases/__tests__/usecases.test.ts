@@ -148,6 +148,46 @@ describe('addSource', () => {
       }),
     ).rejects.toThrow('no readable sentences');
   });
+
+  it('preserves wikipediaUrl for wikipedia kind sources', async () => {
+    const stores = fakeStores();
+    const addSource = makeAddSource({
+      sourceRepo: stores.sourceRepo,
+      ids: sequentialIds(),
+      clock,
+    });
+
+    const source = await addSource({
+      goalId: 'g1' as GoalId,
+      title: 'Photosynthesis',
+      kind: 'wikipedia',
+      attribution: 'Wikipedia contributors, CC BY-SA 4.0',
+      wikipediaUrl: 'https://en.wikipedia.org/wiki/Photosynthesis',
+      sections: [{ title: 'Intro', text: 'Plants use sunlight to grow.' }],
+    });
+
+    expect(source.kind).toBe('wikipedia');
+    expect(source.wikipediaUrl).toBe('https://en.wikipedia.org/wiki/Photosynthesis');
+  });
+
+  it('sets wikipediaUrl to null for non-wikipedia source kinds', async () => {
+    const stores = fakeStores();
+    const addSource = makeAddSource({
+      sourceRepo: stores.sourceRepo,
+      ids: sequentialIds(),
+      clock,
+    });
+
+    const source = await addSource({
+      goalId: 'g1' as GoalId,
+      title: 'My Notes',
+      kind: 'pasted',
+      attribution: 'Added by me',
+      sections: [{ title: '', text: 'Some personal notes here.' }],
+    });
+
+    expect(source.wikipediaUrl).toBeNull();
+  });
 });
 
 describe('submitAnswer', () => {

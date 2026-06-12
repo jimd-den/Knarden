@@ -41,3 +41,9 @@ example
 # generated native folders
 /ios
 /android
+
+# local development and CLI outputs
+.antigravitycli/
+log.txt
+repomix-output.xml
+

@@ -1,4 +1,4 @@
-import type { MediaWikiPage, MediaWikiPageDetails, MediaWikiPort } from '../../application/ports/mediawiki';
+import type { MediaWikiPage, MediaWikiPageDetails, MediaWikiPort } from '../../domain/ports/mediawiki';
 
 /**
  * Literate Documentation:
@@ -34,7 +34,13 @@ export function makeMediaWikiClient(): MediaWikiPort {
       ...params,
     });
     const url = `${WIKIPEDIA_API_URL}?${searchParams.toString().replace(/\+/g, '%20')}`;
-    const res = await fetch(url, { method: 'GET' });
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'KnardenApp/1.0 (https://github.com/; contact: dev@example.com)',
+      },
+    });
     if (!res.ok) {
       throw new Error(`MediaWiki API returned status ${res.status}`);
     }
@@ -136,6 +142,63 @@ export function makeMediaWikiClient(): MediaWikiPort {
         const wikitext = data.parse?.wikitext?.['*'] || '';
         logTelemetry(funcName, args, { textLength: wikitext.length });
         return wikitext;
+      } catch (err) {
+        logTelemetry(funcName, args, undefined, err);
+        throw err;
+      }
+    },
+    async getPageSections(title: string): Promise<Array<{ title: string; text: string }>> {
+      const funcName = 'mediawiki.getPageSections';
+      const args = { title };
+      try {
+        const data = await apiGet({
+          action: 'parse',
+          page: title,
+          prop: 'text|tocdata',
+          disabletoc: '1',
+          disableeditsection: '1',
+        });
+
+        const html = data.parse?.text?.['*'] ?? '';
+        const tocSections = Array.isArray(data.parse?.tocdata?.sections) ? data.parse.tocdata.sections : [];
+
+        const cleaned = html
+          .replace(/<h([1-6])[^>]*>(.*?)<\/h\1>/gi, (_m, _level, heading) => `\n\nSECTION:${(heading || '').replace(/<[^>]+>/g, ' ').trim()}\n`)
+          .replace(/<p[^>]*>(.*?)<\/p>/gis, (_m, p) => `\n${p}\n`)
+          .replace(/<li[^>]*>(.*?)<\/li>/gis, (_m, li) => `\n• ${li.replace(/<[^>]+>/g, ' ').trim()}\n`)
+          .replace(/<[^>]+>/g, ' ');
+
+        const plainText = cleaned
+          .replace(/&amp;/g, '&')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"')
+          .replace(/&#039;/g, "'")
+          .replace(/&nbsp;/g, ' ')
+          .replace(/[ \t]{2,}/g, ' ')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+
+        const sections = plainText
+          .split(/\n\nSECTION:/)
+          .map((chunk) => chunk.trim())
+          .filter(Boolean)
+          .map((chunk, index) => {
+            const [heading, ...rest] = chunk.split('\n');
+            const text = rest.join('\n').replace(/^\s*•\s*/gm, '• ').trim();
+            return {
+              title: (heading || '').trim() || tocSections[index]?.line || `Section ${index + 1}`,
+              text,
+            };
+          })
+          .filter((section) => section.text.length > 0);
+
+        if (sections.length === 0) {
+          sections.push({ title: title.trim(), text: plainText });
+        }
+
+        logTelemetry(funcName, args, { sectionCount: sections.length, textLength: plainText.length });
+        return sections;
       } catch (err) {
         logTelemetry(funcName, args, undefined, err);
         throw err;

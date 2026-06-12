@@ -1,6 +1,6 @@
 import type { GoalId, SourceId } from '../values/ids';
 
-export type SourceKind = 'pasted' | 'bundled';
+export type SourceKind = 'pasted' | 'bundled' | 'wikipedia';
 
 export interface Source {
   id: SourceId;
@@ -9,5 +9,10 @@ export interface Source {
   kind: SourceKind;
   /** Plain attribution string; full licensing metadata is a later phase. */
   attribution: string;
+  /**
+   * For Wikipedia sources only: canonical page URL used to satisfy CC BY-SA
+   * attribution requirements. Null for non-Wikipedia sources.
+   */
+  wikipediaUrl: string | null;
   createdAt: Date;
 }
