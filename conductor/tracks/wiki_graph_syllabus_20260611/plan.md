@@ -52,9 +52,9 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 - [x] Task: Implement Graph Traversal and Crawling (548878c)
     - [x] Write tests verifying category and link expansion logic with depth limits
     - [x] Implement BFS graph expansion logic in `src/domain/services/graph-expansion.ts`
-- [ ] Task: Implement Scoring, Pruning, and Clustering
-    - [ ] Write tests confirming outline page matching, link centrality calculation, and page similarity pruning
-    - [ ] Implement ranking, disambiguation filtering, and topic clustering logic
+- [x] Task: Implement Scoring, Pruning, and Clustering (f73fc30)
+    - [x] Write tests confirming outline page matching, link centrality calculation, and page similarity pruning
+    - [x] Implement ranking, disambiguation filtering, and topic clustering logic
 - [ ] Task: Implement Topological Sorting and Section Grouping
     - [ ] Write tests verifying cycle detection and topological ordering of nodes by prerequisites
     - [ ] Implement the DAG assembly and section grouping logic ("Foundations", "Core Concepts", "Applications", "Advanced")
