@@ -27,9 +27,10 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 - [x] Task: Refactor settings and wiring for arbitrary model ID and free-first selection (c2b75f1)
     - [x] Write unit tests for getModel/setModel settings and custom model overrides in ports
     - [x] Update `SettingsPort`, `secureSettings`, `resolveAiPorts`, and `makeOpenRouterAiPorts` to support dynamic model ID selection
-- [~] Task: Add Model selector in Settings Screen (free models first)
-    - [~] Write UI unit/snapshot tests for the Settings screen choice list
-    - [ ] Implement the Model Choice selector and custom write-in field in `src/app/settings.tsx`
+- [x] Task: Add dynamic model fetching and fuzzy-search selector in Settings Screen (0e678c5)
+    - [x] Write unit tests for dynamic model fetching and parsing from OpenRouter API
+    - [x] Implement `fetchModels` in OpenRouterClient and wire it into the services container
+    - [x] Implement the dynamic fetching, fuzzy-search input, and filtered list rendering in `src/app/settings.tsx`
 - [ ] Task: Conductor - User Manual Verification 'Phase 2: Model Selection and Settings UI' (Protocol in workflow.md)
 
 ---
