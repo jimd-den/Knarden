@@ -4,7 +4,7 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 
 ---
 
-## Phase 1: Domain Entities, Schema, and Ports
+## Phase 1: Domain Entities, Schema, and Ports [checkpoint: acf08ed]
 
 - [x] Task: Define the Syllabus domain types and SQLite schema mappings (19131d2)
     - [x] Write unit tests verifying Syllabus and SyllabusNode schema parsing and validations
@@ -13,7 +13,7 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
     - [x] Generate Drizzle migrations and run database sync tests
 - [x] Task: Define the MediaWiki client port interface (ae997fe)
     - [x] Write interface definition for `MediaWikiPort` in `src/application/ports/`
-- [~] Task: Conductor - User Manual Verification 'Phase 1: Domain Entities, Schema, and Ports' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 1: Domain Entities, Schema, and Ports' (Protocol in workflow.md)
 
 ---
 
