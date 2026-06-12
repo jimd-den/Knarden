@@ -17,7 +17,7 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 
 ---
 
-## Phase 2: Model Selection and Settings UI
+## Phase 2: Model Selection and Settings UI [checkpoint: bc31162]
 
 - [x] Task: Implement model selection settings and wiring (ada863d)
     - [x] Write unit tests for SettingsPort and secureSettings model profile support
@@ -31,7 +31,7 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
     - [x] Write unit tests for dynamic model fetching and parsing from OpenRouter API
     - [x] Implement `fetchModels` in OpenRouterClient and wire it into the services container
     - [x] Implement the dynamic fetching, fuzzy-search input, and filtered list rendering in `src/app/settings.tsx`
-- [ ] Task: Conductor - User Manual Verification 'Phase 2: Model Selection and Settings UI' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 2: Model Selection and Settings UI' (Protocol in workflow.md) (bc31162)
 
 ---
 
