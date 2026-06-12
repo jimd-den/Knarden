@@ -19,13 +19,13 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
 
 ## Phase 2: Model Selection and Settings UI
 
-- [~] Task: Implement model selection settings and wiring
-    - [~] Write unit tests for SettingsPort and secureSettings model profile support
-    - [ ] Update `SettingsPort` interface and implement `modelProfile` setting in `secureSettings`
-    - [ ] Write tests confirming `makeOpenRouterAiPorts` uses the selected model profile
-    - [ ] Update `resolveAiPorts` and `makeOpenRouterAiPorts` to support the selected profile
-- [ ] Task: Add Model Profile selector in Settings Screen
-    - [ ] Write UI unit/snapshot tests for the Settings screen choice list
+- [x] Task: Implement model selection settings and wiring (ada863d)
+    - [x] Write unit tests for SettingsPort and secureSettings model profile support
+    - [x] Update `SettingsPort` interface and implement `modelProfile` setting in `secureSettings`
+    - [x] Write tests confirming `makeOpenRouterAiPorts` uses the selected model profile
+    - [x] Update `resolveAiPorts` and `makeOpenRouterAiPorts` to support the selected profile
+- [~] Task: Add Model Profile selector in Settings Screen
+    - [~] Write UI unit/snapshot tests for the Settings screen choice list
     - [ ] Implement the Model Profile Choice selector in `src/app/settings.tsx`
 - [ ] Task: Conductor - User Manual Verification 'Phase 2: Model Selection and Settings UI' (Protocol in workflow.md)
 
