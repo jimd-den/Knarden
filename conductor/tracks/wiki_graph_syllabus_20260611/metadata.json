@@ -1,0 +1,8 @@
+{
+  "track_id": "wiki_graph_syllabus_20260611",
+  "type": "feature",
+  "status": "new",
+  "created_at": "2026-06-11T22:56:00Z",
+  "updated_at": "2026-06-11T22:56:00Z",
+  "description": "Implement Wikipedia Topic Graph Syllabus Generator pipeline"
+}

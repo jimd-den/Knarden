@@ -1,0 +1,66 @@
+# Implementation Plan - Wikipedia Topic Graph Syllabus Generator
+
+This plan describes the sequential phases, tasks, and TDD verification steps required to implement the Wikipedia Topic Graph Syllabus Generator pipeline.
+
+---
+
+## Phase 1: Domain Entities, Schema, and Ports
+
+- [ ] Task: Define the Syllabus domain types and SQLite schema mappings
+    - [ ] Write unit tests verifying Syllabus and SyllabusNode schema parsing and validations
+    - [ ] Implement the `Syllabus` and `SyllabusNode` entity types in `src/domain/entities/`
+    - [ ] Update Drizzle database schema in `src/infrastructure/db/schema.ts` to include the `syllabus_topics` table
+    - [ ] Generate Drizzle migrations and run database sync tests
+- [ ] Task: Define the MediaWiki client port interface
+    - [ ] Write interface definition for `MediaWikiPort` in `src/application/ports/`
+- [ ] Task: Conductor - User Manual Verification 'Phase 1: Domain Entities, Schema, and Ports' (Protocol in workflow.md)
+
+---
+
+## Phase 2: MediaWiki Adapter & API client
+
+- [ ] Task: Implement Wikipedia API Adapter
+    - [ ] Write mock and unit tests in `src/infrastructure/ai/__tests__/mediawiki.test.ts` for search, category fetching, and link crawling
+    - [ ] Implement the HTTP Wikipedia client using native fetch in `src/infrastructure/content/mediawiki.ts`
+- [ ] Task: Conductor - User Manual Verification 'Phase 2: MediaWiki Adapter & API client' (Protocol in workflow.md)
+
+---
+
+## Phase 3: Pipeline Core Algorithms (Graph Traversal & Ranking)
+
+- [ ] Task: Implement Prompt Understanding and Wikipedia Resolution layers
+    - [ ] Write unit tests for prompting and seed page resolution
+    - [ ] Implement the Prompt Understanding & Resolution services
+- [ ] Task: Implement Graph Traversal and Crawling
+    - [ ] Write tests verifying category and link expansion logic with depth limits
+    - [ ] Implement BFS graph expansion logic in `src/domain/services/graph-expansion.ts`
+- [ ] Task: Implement Scoring, Pruning, and Clustering
+    - [ ] Write tests confirming outline page matching, link centrality calculation, and page similarity pruning
+    - [ ] Implement ranking, disambiguation filtering, and topic clustering logic
+- [ ] Task: Implement Topological Sorting and Section Grouping
+    - [ ] Write tests verifying cycle detection and topological ordering of nodes by prerequisites
+    - [ ] Implement the DAG assembly and section grouping logic ("Foundations", "Core Concepts", "Applications", "Advanced")
+- [ ] Task: Conductor - User Manual Verification 'Phase 3: Pipeline Core Algorithms (Graph Traversal & Ranking)' (Protocol in workflow.md)
+
+---
+
+## Phase 4: Use Cases and Application Layer Integration
+
+- [ ] Task: Create GenerateSyllabusPipeline use case
+    - [ ] Write integration tests for the full pipeline orchestration use case
+    - [ ] Implement the `generateSyllabusPipeline` use case in `src/application/usecases/`
+- [ ] Task: Create SaveSyllabus use case
+    - [ ] Write tests for saving the syllabus topics to the database
+    - [ ] Implement `saveSyllabus` use case mapping DAG nodes to `syllabus_topics` table entries
+- [ ] Task: Conductor - User Manual Verification 'Phase 4: Use Cases and Application Layer Integration' (Protocol in workflow.md)
+
+---
+
+## Phase 5: UI Presentation Layer
+
+- [ ] Task: Implement Syllabus Generation UI components
+    - [ ] Write component tests for syllabus preview and section layout
+    - [ ] Create `SyllabusPreview` component in `src/presentation/components/`
+- [ ] Task: Integrate Syllabus Generator in Plot Screen
+    - [ ] Add the "Generate Syllabus" flow to `src/app/plot/[goalId].tsx`, showing progress, preview modal, and save action
+- [ ] Task: Conductor - User Manual Verification 'Phase 5: UI Presentation Layer' (Protocol in workflow.md)
