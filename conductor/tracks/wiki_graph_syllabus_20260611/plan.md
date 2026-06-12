@@ -24,11 +24,11 @@ This plan describes the sequential phases, tasks, and TDD verification steps req
     - [x] Update `SettingsPort` interface and implement `modelProfile` setting in `secureSettings`
     - [x] Write tests confirming `makeOpenRouterAiPorts` uses the selected model profile
     - [x] Update `resolveAiPorts` and `makeOpenRouterAiPorts` to support the selected profile
-- [~] Task: Refactor settings and wiring for arbitrary model ID and free-first selection
-    - [~] Write unit tests for getModel/setModel settings and custom model overrides in ports
-    - [ ] Update `SettingsPort`, `secureSettings`, `resolveAiPorts`, and `makeOpenRouterAiPorts` to support dynamic model ID selection
-- [ ] Task: Add Model selector in Settings Screen (free models first)
-    - [ ] Write UI unit/snapshot tests for the Settings screen choice list
+- [x] Task: Refactor settings and wiring for arbitrary model ID and free-first selection (c2b75f1)
+    - [x] Write unit tests for getModel/setModel settings and custom model overrides in ports
+    - [x] Update `SettingsPort`, `secureSettings`, `resolveAiPorts`, and `makeOpenRouterAiPorts` to support dynamic model ID selection
+- [~] Task: Add Model selector in Settings Screen (free models first)
+    - [~] Write UI unit/snapshot tests for the Settings screen choice list
     - [ ] Implement the Model Choice selector and custom write-in field in `src/app/settings.tsx`
 - [ ] Task: Conductor - User Manual Verification 'Phase 2: Model Selection and Settings UI' (Protocol in workflow.md)
 
