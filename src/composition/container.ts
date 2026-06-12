@@ -5,6 +5,7 @@ import { makeAddSource } from '../application/usecases/add-source';
 import { makeAddWikipediaSource } from '../application/usecases/add-wikipedia-source';
 import { makeAdvanceSentence } from '../application/usecases/advance-sentence';
 import { makeCaptureNote } from '../application/usecases/capture-note';
+import { makeGenerateSyllabusPipeline } from '../application/usecases/generate-syllabus-pipeline';
 import { makeFetchModels } from '../application/usecases/fetch-models';
 import { makeGenerateQuestions } from '../application/usecases/generate-questions';
 import { makeGetGardenOverview } from '../application/usecases/get-garden-overview';
@@ -145,6 +146,10 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
     }),
     getReviewQueue: makeGetReviewQueue({ masteryRepo, questionRepo, goalRepo, clock }),
     fetchModels,
+    generateSyllabusPipeline: makeGenerateSyllabusPipeline({
+      promptUnderstanding: ai.promptUnderstanding,
+      mediawiki: mediawikiClient,
+    }),
     wikipediaResolution: makeWikipediaResolutionService({
       promptUnderstanding: ai.promptUnderstanding,
       mediawiki: mediawikiClient,
