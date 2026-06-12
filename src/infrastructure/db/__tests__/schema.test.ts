@@ -1,4 +1,4 @@
-import { goals, syllabusTopics } from '../schema';
+import { syllabusTopics } from '../schema';
 
 describe('Drizzle DB Schema', () => {
   it('defines the syllabusTopics table with correct columns', () => {

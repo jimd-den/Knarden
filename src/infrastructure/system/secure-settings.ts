@@ -3,6 +3,13 @@ import Storage from 'expo-sqlite/kv-store';
 import { Platform } from 'react-native';
 
 import type { AdapterMode, SettingsPort } from '../../application/ports/system';
+import {
+  goalPlannerPrompt,
+  passageTutorPrompt,
+  questionEnginePrompt,
+  recallEvaluatorPrompt,
+  promptUnderstandingPrompt,
+} from '../ai/prompts/templates';
 
 const KEY_OPENROUTER = 'garden.openrouter.key';
 const KEY_ADAPTER_MODE = 'garden.adapter.mode';
@@ -40,4 +47,31 @@ export const secureSettings: SettingsPort = {
     return val ?? 'default';
   },
   setModel: (model) => setValue(KEY_MODEL, model),
+  async getCustomPrompt(key: string, defaultValue: string): Promise<string> {
+    const val = await getValue(`garden.prompt.${key}`);
+    return val ?? defaultValue;
+  },
+  setCustomPrompt: (key, value) => setValue(`garden.prompt.${key}`, value),
+  getDefaultPrompt(key: string): string {
+    switch (key) {
+      case 'goalPlanner':
+        return goalPlannerPrompt.system;
+      case 'reframe_simplify':
+        return passageTutorPrompt.system('simplify');
+      case 'reframe_analogize':
+        return passageTutorPrompt.system('analogize');
+      case 'reframe_unpackJargon':
+        return passageTutorPrompt.system('unpackJargon');
+      case 'reframe_connectToGoal':
+        return passageTutorPrompt.system('connectToGoal');
+      case 'questionEngine':
+        return questionEnginePrompt.system;
+      case 'recallEvaluator':
+        return recallEvaluatorPrompt.system;
+      case 'promptUnderstanding':
+        return promptUnderstandingPrompt.system;
+      default:
+        return '';
+    }
+  },
 };

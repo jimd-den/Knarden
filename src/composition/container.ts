@@ -63,7 +63,7 @@ export async function resolveAiPorts(settings: SettingsPort): Promise<AiPorts> {
   if (mode !== 'openrouter') return mockAiPorts;
   const key = await settings.getOpenRouterKey();
   const model = await settings.getModel();
-  return key ? makeOpenRouterAiPorts(key, model) : mockAiPorts;
+  return key ? makeOpenRouterAiPorts(key, model, settings) : mockAiPorts;
 }
 
 /**

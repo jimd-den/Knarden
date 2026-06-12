@@ -1,3 +1,5 @@
+import { secureSettings } from '../secure-settings';
+
 const mockStore = new Map<string, string>();
 
 jest.mock('expo-secure-store', () => ({
@@ -9,8 +11,6 @@ jest.mock('expo-secure-store', () => ({
     mockStore.delete(key);
   }),
 }));
-
-import { secureSettings } from '../secure-settings';
 
 describe('secureSettings model support', () => {
   beforeEach(() => {
@@ -28,5 +28,29 @@ describe('secureSettings model support', () => {
 
     await secureSettings.setModel('deepseek/deepseek-r1:free');
     expect(await secureSettings.getModel()).toBe('deepseek/deepseek-r1:free');
+  });
+});
+
+describe('secureSettings custom prompt support', () => {
+  beforeEach(() => {
+    mockStore.clear();
+  });
+
+  it('returns default prompt when custom prompt is unset', async () => {
+    const val = await secureSettings.getCustomPrompt('goalPlanner', 'default template');
+    expect(val).toBe('default template');
+  });
+
+  it('can set, retrieve, and delete a custom prompt override', async () => {
+    await secureSettings.setCustomPrompt('goalPlanner', 'custom template');
+    expect(await secureSettings.getCustomPrompt('goalPlanner', 'default template')).toBe('custom template');
+
+    await secureSettings.setCustomPrompt('goalPlanner', null);
+    expect(await secureSettings.getCustomPrompt('goalPlanner', 'default template')).toBe('default template');
+  });
+
+  it('returns default prompt templates by key', () => {
+    const val = secureSettings.getDefaultPrompt('goalPlanner');
+    expect(val).toContain('You are a learning coach');
   });
 });

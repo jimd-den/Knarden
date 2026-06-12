@@ -415,6 +415,231 @@ function DevTimeTravel() {
   );
 }
 
+const promptConfigs = [
+  {
+    key: 'goalPlanner',
+    label: 'Goal Planner System Prompt',
+    description: 'Generates the outcome statement and mini-goals from a user goal.',
+  },
+  {
+    key: 'reframe_simplify',
+    label: 'Reframe: Simplify System Prompt',
+    description: 'Rewrites text in plain, friendly language for a 12-year-old.',
+  },
+  {
+    key: 'reframe_analogize',
+    label: 'Reframe: Analogize System Prompt',
+    description: 'Generates an everyday analogy to explain a complex concept.',
+  },
+  {
+    key: 'reframe_unpackJargon',
+    label: 'Reframe: Unpack Jargon System Prompt',
+    description: 'Identifies and explains technical terms in plain language.',
+  },
+  {
+    key: 'reframe_connectToGoal',
+    label: 'Reframe: Connect to Goal System Prompt',
+    description: "Explains how the current text matters for the learner's goal.",
+  },
+  {
+    key: 'questionEngine',
+    label: 'Question Engine System Prompt',
+    description: 'Generates recall questions from the passages read.',
+  },
+  {
+    key: 'recallEvaluator',
+    label: 'Recall Evaluator System Prompt',
+    description: "Evaluates the user's recall answer against target points.",
+  },
+  {
+    key: 'promptUnderstanding',
+    label: 'Prompt Understanding System Prompt',
+    description: 'Breaks down a goal into core search queries for Wikipedia.',
+  },
+];
+
+function CustomPromptsSettings() {
+  const theme = useTheme();
+  const services = useServices();
+
+  const [expanded, setExpanded] = useState(false);
+  const [prompts, setPrompts] = useState<Record<string, string>>({});
+  const [initialPrompts, setInitialPrompts] = useState<Record<string, string>>({});
+  const [saveStatus, setSaveStatus] = useState<Record<string, 'clean' | 'dirty' | 'saved'>>({});
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const loadedPrompts: Record<string, string> = {};
+      const status: Record<string, 'clean'> = {};
+      for (const config of promptConfigs) {
+        const defaultValue = services.settings.getDefaultPrompt(config.key);
+        const value = await services.settings.getCustomPrompt(config.key, defaultValue);
+        loadedPrompts[config.key] = value;
+        status[config.key] = 'clean';
+      }
+      if (active) {
+        setPrompts(loadedPrompts);
+        setInitialPrompts(loadedPrompts);
+        setSaveStatus(status);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [services]);
+
+  const handleChange = (key: string, text: string) => {
+    setPrompts((prev) => ({ ...prev, [key]: text }));
+    setSaveStatus((prev) => ({
+      ...prev,
+      [key]: text === initialPrompts[key] ? 'clean' : 'dirty',
+    }));
+  };
+
+  const handleSave = async (key: string) => {
+    const val = prompts[key];
+    await services.settings.setCustomPrompt(key, val);
+    setInitialPrompts((prev) => ({ ...prev, [key]: val }));
+    setSaveStatus((prev) => ({ ...prev, [key]: 'saved' }));
+
+    setTimeout(() => {
+      setSaveStatus((prev) => (prev[key] === 'saved' ? { ...prev, [key]: 'clean' } : prev));
+    }, 2000);
+  };
+
+  const handleReset = async (key: string) => {
+    await services.settings.setCustomPrompt(key, null);
+    const defaultValue = services.settings.getDefaultPrompt(key);
+    setPrompts((prev) => ({ ...prev, [key]: defaultValue }));
+    setInitialPrompts((prev) => ({ ...prev, [key]: defaultValue }));
+    setSaveStatus((prev) => ({ ...prev, [key]: 'saved' }));
+
+    setTimeout(() => {
+      setSaveStatus((prev) => (prev[key] === 'saved' ? { ...prev, [key]: 'clean' } : prev));
+    }, 2000);
+  };
+
+  return (
+    <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setExpanded(!expanded)}
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          paddingVertical: theme.spacing.sm,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.outline,
+        }}
+      >
+        <AppText role="label" color="textSecondary" style={{ fontWeight: 'bold' }}>
+          Custom AI Prompts
+        </AppText>
+        <AppText role="utility" color="accent" style={{ fontSize: 18 }}>
+          {expanded ? '▲' : '▼'}
+        </AppText>
+      </Pressable>
+
+      {expanded && (
+        <View style={{ gap: theme.spacing.md, marginTop: theme.spacing.xs }}>
+          <AppText role="utility" color="textSecondary">
+            Customize the system instructions used by each AI model. Prompts are persisted locally.
+          </AppText>
+
+          {promptConfigs.map((config) => {
+            const currentVal = prompts[config.key] ?? '';
+            const status = saveStatus[config.key] ?? 'clean';
+            const isDirty = status === 'dirty';
+            const isSaved = status === 'saved';
+
+            return (
+              <View
+                key={config.key}
+                style={{
+                  padding: theme.spacing.md,
+                  borderRadius: theme.radius.md,
+                  borderWidth: 1,
+                  borderColor: isDirty ? theme.colors.accent : theme.colors.outline,
+                  backgroundColor: theme.colors.surface,
+                  gap: theme.spacing.xs,
+                }}
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <AppText role="body" color="textPrimary" style={{ fontWeight: 'bold' }}>
+                    {config.label}
+                  </AppText>
+
+                  {isDirty && (
+                    <AppText role="utility" color="warning" style={{ fontWeight: 'bold', fontSize: 11 }}>
+                      ● Unsaved changes
+                    </AppText>
+                  )}
+                  {isSaved && (
+                    <AppText role="utility" color="success" style={{ fontWeight: 'bold', fontSize: 11 }}>
+                      ✓ Saved
+                    </AppText>
+                  )}
+                </View>
+
+                <AppText role="utility" color="textSecondary" style={{ marginBottom: theme.spacing.xs }}>
+                  {config.description}
+                </AppText>
+
+                <AppTextInput
+                  value={currentVal}
+                  onChangeText={(txt) => handleChange(config.key, txt)}
+                  multiline
+                  numberOfLines={4}
+                  style={{
+                    minHeight: 100,
+                    textAlignVertical: 'top',
+                    padding: theme.spacing.sm,
+                    fontSize: 13,
+                  }}
+                />
+
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: theme.spacing.sm, marginTop: theme.spacing.xs }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => handleReset(config.key)}
+                    style={{
+                      paddingVertical: theme.spacing.xs,
+                      paddingHorizontal: theme.spacing.sm,
+                      borderRadius: theme.radius.sm,
+                    }}
+                  >
+                    <AppText role="utility" color="textSecondary">
+                      Reset
+                    </AppText>
+                  </Pressable>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => handleSave(config.key)}
+                    disabled={!isDirty}
+                    style={{
+                      paddingVertical: theme.spacing.xs,
+                      paddingHorizontal: theme.spacing.md,
+                      borderRadius: theme.radius.sm,
+                      backgroundColor: isDirty ? theme.colors.accent : theme.colors.outline + '40',
+                    }}
+                  >
+                    <AppText role="utility" color={isDirty ? 'onAccent' : 'textSecondary'}>
+                      Save
+                    </AppText>
+                  </Pressable>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
 export default function SettingsScreen() {
   const theme = useTheme();
   const { mood, motion, setMood, setMotion } = usePreferences();
@@ -443,6 +668,8 @@ export default function SettingsScreen() {
         </View>
 
         <TutorSettings />
+
+        <CustomPromptsSettings />
 
         {__DEV__ ? <DevTimeTravel /> : null}
       </ScrollView>

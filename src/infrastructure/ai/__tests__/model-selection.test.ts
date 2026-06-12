@@ -43,4 +43,23 @@ describe('OpenRouter adapter model overrides', () => {
       })
     );
   });
+
+  it('uses custom prompts from settings when provided', async () => {
+    const mockGetCustomPrompt = jest.fn(async (key, fallback) => 'Custom system prompt for ' + key);
+    const mockSettings = {
+      getCustomPrompt: mockGetCustomPrompt,
+    } as any;
+
+    const ports = makeOpenRouterAiPorts('test-key', 'default', mockSettings);
+    mockCompleteJson.mockResolvedValue({ outcomeStatement: 'test', miniGoals: [] });
+
+    await ports.goalPlanner.planGoal('test goal');
+
+    expect(mockGetCustomPrompt).toHaveBeenCalledWith('goalPlanner', expect.any(String));
+    expect(mockCompleteJson).toHaveBeenCalledWith(
+      expect.objectContaining({
+        system: 'Custom system prompt for goalPlanner',
+      })
+    );
+  });
 });

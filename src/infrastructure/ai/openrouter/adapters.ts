@@ -1,4 +1,5 @@
 import type { AiPorts } from '../../../application/ports/ai';
+import type { SettingsPort } from '../../../application/ports/system';
 import {
   evaluationSchema,
   goalPlanSchema,
@@ -16,7 +17,11 @@ import {
 import { defaultModels, makeOpenRouterClient } from './client';
 
 /** The four AI task ports backed by OpenRouter. */
-export function makeOpenRouterAiPorts(apiKey: string, model: string = 'default'): AiPorts {
+export function makeOpenRouterAiPorts(
+  apiKey: string,
+  model: string = 'default',
+  settings?: SettingsPort
+): AiPorts {
   const client = makeOpenRouterClient(apiKey);
   const isDefault = model === 'default' || !model;
   const getModel = (fallback: string) => (isDefault ? fallback : model);
@@ -24,9 +29,13 @@ export function makeOpenRouterAiPorts(apiKey: string, model: string = 'default')
   return {
     goalPlanner: {
       async planGoal(rawGoal) {
+        const system = settings
+          ? await settings.getCustomPrompt('goalPlanner', goalPlannerPrompt.system)
+          : goalPlannerPrompt.system;
+
         return client.completeJson({
           model: getModel(defaultModels.goalPlanner),
-          system: goalPlannerPrompt.system,
+          system,
           user: goalPlannerPrompt.user(rawGoal),
           schema: goalPlanSchema,
         });
@@ -34,9 +43,14 @@ export function makeOpenRouterAiPorts(apiKey: string, model: string = 'default')
     },
     passageTutor: {
       async reframe(req) {
+        const defaultSystem = passageTutorPrompt.system(req.mode);
+        const system = settings
+          ? await settings.getCustomPrompt(`reframe_${req.mode}`, defaultSystem)
+          : defaultSystem;
+
         const result = await client.completeJson({
           model: getModel(defaultModels.passageTutor),
-          system: passageTutorPrompt.system(req.mode),
+          system,
           user: passageTutorPrompt.user(req),
           schema: reframeSchema,
         });
@@ -45,9 +59,13 @@ export function makeOpenRouterAiPorts(apiKey: string, model: string = 'default')
     },
     questionEngine: {
       async generateQuestions(req) {
+        const system = settings
+          ? await settings.getCustomPrompt('questionEngine', questionEnginePrompt.system)
+          : questionEnginePrompt.system;
+
         const result = await client.completeJson({
           model: getModel(defaultModels.questionEngine),
-          system: questionEnginePrompt.system,
+          system,
           user: questionEnginePrompt.user(req),
           schema: questionsSchema,
         });
@@ -57,9 +75,13 @@ export function makeOpenRouterAiPorts(apiKey: string, model: string = 'default')
     },
     recallEvaluator: {
       async evaluate(req) {
+        const system = settings
+          ? await settings.getCustomPrompt('recallEvaluator', recallEvaluatorPrompt.system)
+          : recallEvaluatorPrompt.system;
+
         const result = await client.completeJson({
           model: getModel(defaultModels.recallEvaluator),
-          system: recallEvaluatorPrompt.system,
+          system,
           user: recallEvaluatorPrompt.user(req),
           schema: evaluationSchema,
           temperature: 0.2,
@@ -72,9 +94,13 @@ export function makeOpenRouterAiPorts(apiKey: string, model: string = 'default')
     },
     promptUnderstanding: {
       async understandPrompt(rawPrompt) {
+        const system = settings
+          ? await settings.getCustomPrompt('promptUnderstanding', promptUnderstandingPrompt.system)
+          : promptUnderstandingPrompt.system;
+
         const result = await client.completeJson({
           model: getModel(defaultModels.promptUnderstanding),
-          system: promptUnderstandingPrompt.system,
+          system,
           user: promptUnderstandingPrompt.user(rawPrompt),
           schema: promptUnderstandingSchema,
         });
