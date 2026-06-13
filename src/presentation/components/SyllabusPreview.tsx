@@ -47,7 +47,7 @@ export function SyllabusPreview({
           Syllabus Preview
         </AppText>
         <AppText role="utility" color="textSecondary" style={styles.promptLabel}>
-          Prompt: "{syllabus.prompt}"
+          Prompt: &quot;{syllabus.prompt}&quot;
         </AppText>
       </View>
 

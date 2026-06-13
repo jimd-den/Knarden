@@ -6,6 +6,7 @@ import {
   questionsSchema,
   reframeSchema,
   promptUnderstandingSchema,
+  syllabusResearchSchema,
 } from '../prompts/schemas';
 import {
   goalPlannerPrompt,
@@ -13,6 +14,7 @@ import {
   questionEnginePrompt,
   recallEvaluatorPrompt,
   promptUnderstandingPrompt,
+  syllabusResearchPrompt,
 } from '../prompts/templates';
 import { defaultModels, makeOpenRouterClient } from './client';
 
@@ -93,7 +95,7 @@ export function makeOpenRouterAiPorts(
       },
     },
     promptUnderstanding: {
-      async understandPrompt(rawPrompt) {
+      async understandPrompt(req) {
         const system = settings
           ? await settings.getCustomPrompt('promptUnderstanding', promptUnderstandingPrompt.system)
           : promptUnderstandingPrompt.system;
@@ -101,10 +103,47 @@ export function makeOpenRouterAiPorts(
         const result = await client.completeJson({
           model: getModel(defaultModels.promptUnderstanding),
           system,
-          user: promptUnderstandingPrompt.user(rawPrompt),
+          user: promptUnderstandingPrompt.user(req),
           schema: promptUnderstandingSchema,
         });
-        return result.topics;
+        // Models occasionally hallucinate mini-goal ids; drop links that don't
+        // point at a mini-goal we actually sent.
+        const knownIds = new Set((req.miniGoals ?? []).map((m) => m.id));
+        return result.topics.map((t) => ({
+          title: t.title,
+          miniGoalId: t.miniGoalId && knownIds.has(t.miniGoalId) ? t.miniGoalId : null,
+        }));
+      },
+    },
+    syllabusResearch: {
+      async deliberate(req) {
+        const system = settings
+          ? await settings.getCustomPrompt('syllabusResearch', syllabusResearchPrompt.system)
+          : syllabusResearchPrompt.system;
+
+        const result = await client.completeJson({
+          model: getModel(defaultModels.syllabusResearch),
+          system,
+          user: syllabusResearchPrompt.user(req),
+          schema: syllabusResearchSchema,
+        });
+
+        const knownIds = new Set((req.goal.miniGoals ?? []).map((m) => m.id));
+        const cleanId = (id: string | null | undefined) =>
+          id && knownIds.has(id) ? id : null;
+
+        return {
+          assumptions: result.assumptions,
+          reasoning: result.reasoning,
+          acceptedSeeds: result.acceptedSeeds.map((s) => ({
+            title: s.title,
+            miniGoalId: cleanId(s.miniGoalId),
+          })),
+          nextQueries: result.nextQueries.map((q) => ({
+            query: q.query,
+            miniGoalId: cleanId(q.miniGoalId),
+          })),
+        };
       },
     },
   };

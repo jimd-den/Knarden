@@ -300,6 +300,7 @@ export function makeSyllabusTopicRepo(db: Db): SyllabusTopicRepo {
           role: tp.role,
           wikipediaTitle: tp.wikipediaTitle,
           sourceId: tp.sourceId,
+          miniGoalId: tp.miniGoalId,
         }))
       );
     },
@@ -310,6 +311,20 @@ export function makeSyllabusTopicRepo(db: Db): SyllabusTopicRepo {
         .where(eq(t.syllabusTopics.goalId, goalId))
         .orderBy(asc(t.syllabusTopics.ord));
       return rows.map(map.toSyllabusTopic);
+    },
+    async setSourceId(id: SyllabusTopicId, sourceId: SourceId) {
+      await db
+        .update(t.syllabusTopics)
+        .set({ sourceId })
+        .where(eq(t.syllabusTopics.id, id));
+    },
+    async deleteByGoal(goalId: GoalId) {
+      await db.delete(t.syllabusTopics).where(eq(t.syllabusTopics.goalId, goalId));
+    },
+    async deleteByMiniGoal(miniGoalId: MiniGoalId) {
+      await db
+        .delete(t.syllabusTopics)
+        .where(eq(t.syllabusTopics.miniGoalId, miniGoalId));
     },
   };
 }

@@ -75,6 +75,12 @@ export interface ReadingProgressRepo {
 export interface SyllabusTopicRepo {
   createMany(topics: SyllabusTopic[]): Promise<void>;
   listByGoal(goalId: GoalId): Promise<SyllabusTopic[]>;
+  /** Records the ingested source for a topic once the user starts reading it. */
+  setSourceId(id: SyllabusTopicId, sourceId: SourceId): Promise<void>;
+  /** Clears the goal's roadmap so an approved regeneration can replace it. */
+  deleteByGoal(goalId: GoalId): Promise<void>;
+  /** Clears one mini-goal's topics so a scoped regeneration can replace them. */
+  deleteByMiniGoal(miniGoalId: MiniGoalId): Promise<void>;
 }
 
 /** Read model: per-goal aggregates feeding deriveGardenState. */

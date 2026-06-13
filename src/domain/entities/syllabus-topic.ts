@@ -12,7 +12,7 @@
  * a single topic element of a syllabus.
  */
 
-import type { GoalId, SourceId, SyllabusTopicId } from '../values/ids';
+import type { GoalId, MiniGoalId, SourceId, SyllabusTopicId } from '../values/ids';
 import type { CoverageRole } from './syllabus';
 
 export interface SyllabusTopic {
@@ -24,4 +24,6 @@ export interface SyllabusTopic {
   role: CoverageRole;
   wikipediaTitle: string;
   sourceId: SourceId | null;
+  /** The mini-goal this topic supports, when a confident match exists. */
+  miniGoalId: MiniGoalId | null;
 }

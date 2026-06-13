@@ -8,7 +8,7 @@
  * and deduplicates near-identical entries so that only meaningful, ordered
  * candidates reach the Syllabus Assembly Layer.
  *
- * Three scoring signals are combined additively to produce a final score:
+ * Four scoring signals are combined additively to produce a final score:
  *
  *   1. **Outline bonus** (+10) — A page that appears in an official Wikipedia
  *      "Outline of X" article was hand-curated by Wikipedia editors as a key
@@ -23,6 +23,11 @@
  *   3. **Depth score** (+1 for depth 0, 0 for deeper pages) — Seed pages are
  *      the most directly relevant to the user's goal, so they receive a minor
  *      tie-breaker bonus.
+ *
+ *   4. **Goal-context bonus** (+4 per matching context term) — Pages whose
+ *      titles echo the user's goal, outcome statement, or mini-goals are what
+ *      the learner actually asked for. This counteracts the in-degree bias
+ *      toward generic, densely linked pages.
  *
  * Why simple additive scoring?
  * The KISS principle governs here. A weighted linear combination of signals is
@@ -75,6 +80,15 @@ const CENTRALITY_SCORE_PER_LINK = 1;
 /** Bonus awarded to seed pages (depth 0) as a tie-breaker. */
 const SEED_DEPTH_BONUS = 1;
 
+/**
+ * Reward per goal-context term found in a page's title. This is the signal
+ * that ties ranking back to what the user actually wants to learn: without
+ * it, densely linked but off-topic pages (countries, dates, publishers)
+ * out-rank topical ones purely on in-degree. Weighted above centrality but
+ * below the outline bonus so hand-curated outline entries still win.
+ */
+const CONTEXT_TERM_BONUS = 4;
+
 // ---------------------------------------------------------------------------
 // Public interface
 // ---------------------------------------------------------------------------
@@ -104,6 +118,18 @@ export interface ScoreAndPruneParams {
    * If omitted, centrality scoring is skipped and all pages start at 0.
    */
   linkMap?: Map<string, string[]>;
+  /**
+   * Lowercased terms describing the user's goal context (goal title, outcome
+   * statement, mini-goal titles). Pages whose titles contain these terms get
+   * a relevance bonus. If omitted, context scoring is skipped.
+   */
+  contextTerms?: string[];
+  /**
+   * Hard cap on how many top-scored pages survive pruning. Without a cap the
+   * whole crawled neighbourhood (minus noise) flows into the syllabus, which
+   * buries the relevant pages. If omitted, all surviving pages are returned.
+   */
+  maxResults?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -189,8 +215,23 @@ function deduplicateByTitle(nodes: ScoredNode[]): ScoredNode[] {
  * @param params - Graph, outline pages, and optional link map.
  * @returns Ordered array of ScoredNode, highest relevance first.
  */
+/**
+ * Counts how many context terms appear as substrings of the page title.
+ * Substring (not token-exact) matching deliberately lets "network" match
+ * "Neural network architecture" — recall matters more than precision here
+ * because the bonus only re-ranks, it never excludes.
+ */
+function countContextMatches(title: string, contextTerms: string[]): number {
+  const lower = title.toLowerCase();
+  let matches = 0;
+  for (const term of contextTerms) {
+    if (term && lower.includes(term)) matches++;
+  }
+  return matches;
+}
+
 export function scoreAndPrune(params: ScoreAndPruneParams): ScoredNode[] {
-  const { graph, outlinePages, linkMap } = params;
+  const { graph, outlinePages, linkMap, contextTerms, maxResults } = params;
 
   const timestamp = new Date().toISOString();
   console.log(
@@ -221,7 +262,10 @@ export function scoreAndPrune(params: ScoreAndPruneParams): ScoredNode[] {
       outlineSet.has(node.title.toLowerCase().trim()) ? OUTLINE_BONUS : 0;
     const centralityScore = (inDegrees.get(node.title) ?? 0) * CENTRALITY_SCORE_PER_LINK;
     const depthScore = node.depth === 0 ? SEED_DEPTH_BONUS : 0;
-    const score = outlineScore + centralityScore + depthScore;
+    const contextScore = contextTerms
+      ? countContextMatches(node.title, contextTerms) * CONTEXT_TERM_BONUS
+      : 0;
+    const score = outlineScore + centralityScore + depthScore + contextScore;
 
     scored.push({
       title: node.title,
@@ -242,10 +286,14 @@ export function scoreAndPrune(params: ScoreAndPruneParams): ScoredNode[] {
     return a.title.localeCompare(b.title);
   });
 
+  // Step 6: Keep only the strongest candidates when a cap is configured.
+  const limited =
+    maxResults !== undefined ? deduplicated.slice(0, maxResults) : deduplicated;
+
   const doneTimestamp = new Date().toISOString();
   console.log(
-    `[${doneTimestamp}] [scoreAndPrune] DONE resultSize=${deduplicated.length}`,
+    `[${doneTimestamp}] [scoreAndPrune] DONE resultSize=${limited.length}`,
   );
 
-  return deduplicated;
+  return limited;
 }

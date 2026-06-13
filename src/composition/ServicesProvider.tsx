@@ -1,9 +1,9 @@
-import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
+import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import type { AiPorts } from '../application/ports/ai';
-import { createDb, type Db } from '../infrastructure/db/client';
+import { createDb } from '../infrastructure/db/client';
 import migrations from '../infrastructure/db/migrations/migrations';
 import { secureSettings } from '../infrastructure/system/secure-settings';
 import { buildContainer, mockAiPorts, resolveAiPorts, type Services } from './container';
@@ -17,45 +17,9 @@ interface ServicesContextValue {
 const ServicesContext = createContext<ServicesContextValue | null>(null);
 
 export function ServicesProvider({ children }: { children: ReactNode }) {
-  const [db, setDb] = useState<Db | null>(null);
-  const [migrationsReady, setMigrationsReady] = useState(false);
-  const [migrationError, setMigrationError] = useState<unknown>(null);
+  const [db] = useState(createDb);
+  const { success, error } = useMigrations(db, migrations);
   const [ai, setAiPorts] = useState<AiPorts>(mockAiPorts);
-
-  useEffect(() => {
-    let active = true;
-
-    createDb()
-      .then((nextDb) => {
-        if (!active) return;
-        setDb(nextDb);
-      })
-      .catch((error) => {
-        if (active) setMigrationError(error);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!db) return;
-
-    let active = true;
-
-    migrate(db, migrations)
-      .then(() => {
-        if (active) setMigrationsReady(true);
-      })
-      .catch((error) => {
-        if (active) setMigrationError(error);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [db]);
 
   // Restore the user's adapter choice (mock ⇄ openrouter) on launch.
   useEffect(() => {
@@ -69,12 +33,12 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<ServicesContextValue>(
-    () => ({ services: buildContainer(db!, ai), setAiPorts }),
+    () => ({ services: buildContainer(db, ai), setAiPorts }),
     [db, ai],
   );
 
-  if (migrationError) throw migrationError;
-  if (!migrationsReady || !db) return <View />;
+  if (error) throw error;
+  if (!success) return <View />;
 
   return <ServicesContext.Provider value={value}>{children}</ServicesContext.Provider>;
 }

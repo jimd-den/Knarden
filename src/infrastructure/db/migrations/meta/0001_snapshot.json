@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9522e299-a21b-4b4f-ae6b-7c6d777d328c",
-  "prevId": "d1fb8acc-2de5-4a66-a5c2-d01376965380",
+  "id": "0eeae191-4e1e-44e6-baba-cb650c8e0dcf",
+  "prevId": "9522e299-a21b-4b4f-ae6b-7c6d777d328c",
   "tables": {
     "answer_attempts": {
       "name": "answer_attempts",
@@ -766,6 +766,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "mini_goal_id": {
+          "name": "mini_goal_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {},
@@ -789,6 +796,19 @@
           "tableTo": "sources",
           "columnsFrom": [
             "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "syllabus_topics_mini_goal_id_mini_goals_id_fk": {
+          "name": "syllabus_topics_mini_goal_id_mini_goals_id_fk",
+          "tableFrom": "syllabus_topics",
+          "tableTo": "mini_goals",
+          "columnsFrom": [
+            "mini_goal_id"
           ],
           "columnsTo": [
             "id"

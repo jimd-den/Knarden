@@ -42,6 +42,40 @@ export const evaluationSchema = z.object({
   revisit: z.array(z.string()),
 });
 
+/**
+ * Deliberately tolerant: a model that forgets one array or leaves reasoning
+ * empty should not fail the whole research round — missing pieces default to
+ * empty and the loop continues.
+ */
+export const syllabusResearchSchema = z.object({
+  assumptions: z.array(z.string()).default([]),
+  reasoning: z.string().default(''),
+  acceptedSeeds: z
+    .array(
+      z.object({
+        title: z.string().min(1),
+        miniGoalId: z.string().nullable().optional(),
+      }),
+    )
+    .default([]),
+  nextQueries: z
+    .array(
+      z.object({
+        query: z.string().min(1),
+        miniGoalId: z.string().nullable().optional(),
+      }),
+    )
+    .default([]),
+});
+
 export const promptUnderstandingSchema = z.object({
-  topics: z.array(z.string().min(1)).min(1).max(5),
+  topics: z
+    .array(
+      z.object({
+        title: z.string().min(1),
+        miniGoalId: z.string().nullable().optional(),
+      }),
+    )
+    .min(1)
+    .max(12),
 });

@@ -265,6 +265,7 @@ function toSyllabusNode(
     difficulty,
     suggestedOrder,
     prerequisites: [],  // Prerequisite links are encoded by study order position.
+    discoveredViaSeed: node.discoveredViaSeed,
   };
 }
 

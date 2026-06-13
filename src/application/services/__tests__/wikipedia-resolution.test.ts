@@ -5,45 +5,50 @@ import type { MediaWikiPort } from '../../../domain/ports/mediawiki';
 /**
  * Literate Documentation:
  * This test validates the Wikipedia Resolution Service which orchestrates prompt understanding
- * (using LLM capabilities via PromptUnderstandingPort) and resolving the extracted topics
- * to canonical Wikipedia articles (using MediaWikiPort search).
+ * (using LLM capabilities via PromptUnderstandingPort) and resolving the decomposed topics
+ * to canonical Wikipedia articles (using MediaWikiPort search). Topics carry mini-goal
+ * provenance from the AI decomposition, and that provenance survives resolution.
  * In Clean Architecture, this acts as an application service coordinating multiple ports
  * to produce canonical seed pages.
  */
 
+function makeMediaWiki(searchImpl: (query: string) => Promise<{ title: string; pageid: number }[]>): MediaWikiPort {
+  return {
+    search: jest.fn().mockImplementation(searchImpl),
+    getCategoriesAndLinks: jest.fn(),
+    getCategoryMembers: jest.fn(),
+    getPageSections: jest.fn(),
+    getPageText: jest.fn(),
+    getPagePlainText: jest.fn(),
+  };
+}
+
 describe('Wikipedia Resolution Service', () => {
-  it('takes a user prompt, extracts core subtopics, and resolves them to unique Wikipedia seed pages', async () => {
+  it('decomposes the goal into topics and resolves them to unique Wikipedia seed pages with provenance', async () => {
     // Arrange
     const mockPromptUnderstanding: PromptUnderstandingPort = {
-      understandPrompt: jest.fn().mockResolvedValue(['quantum computing', 'qubits', 'quantum algorithm']),
+      understandPrompt: jest.fn().mockResolvedValue([
+        { title: 'Quantum computing', miniGoalId: null },
+        { title: 'Qubit', miniGoalId: 'mg-1' },
+        { title: 'Quantum algorithm', miniGoalId: 'mg-2' },
+      ]),
     };
 
-    const mockMediaWiki: MediaWikiPort = {
-      search: jest.fn().mockImplementation(async (query: string) => {
-        if (query === 'quantum computing') {
-          return [
-            { title: 'Quantum computing', pageid: 1 },
-            { title: 'Quantum computer', pageid: 2 }
-          ];
-        }
-        if (query === 'qubits') {
-          return [
-            { title: 'Qubit', pageid: 3 }
-          ];
-        }
-        if (query === 'quantum algorithm') {
-          return [
-            { title: 'Quantum algorithm', pageid: 4 }
-          ];
-        }
-        return [];
-      }),
-      getCategoriesAndLinks: jest.fn(),
-      getCategoryMembers: jest.fn(),
-      getPageText: jest.fn(),
-      getPagePlainText: jest.fn(),
-    };
-
+    const mockMediaWiki = makeMediaWiki(async (query: string) => {
+      if (query === 'Quantum computing') {
+        return [
+          { title: 'Quantum computing', pageid: 1 },
+          { title: 'Quantum computer', pageid: 2 },
+        ];
+      }
+      if (query === 'Qubit') {
+        return [{ title: 'Qubit', pageid: 3 }];
+      }
+      if (query === 'Quantum algorithm') {
+        return [{ title: 'Quantum algorithm', pageid: 4 }];
+      }
+      return [];
+    });
 
     const service = makeWikipediaResolutionService({
       promptUnderstanding: mockPromptUnderstanding,
@@ -51,42 +56,45 @@ describe('Wikipedia Resolution Service', () => {
     });
 
     // Act
-    const seedPages = await service.resolveSeedPages('learn quantum computing');
+    const request = {
+      prompt: 'learn quantum computing',
+      outcomeStatement: 'Understand how quantum computers work',
+      miniGoals: [
+        { id: 'mg-1', title: 'Understand qubits' },
+        { id: 'mg-2', title: 'Study quantum algorithms' },
+      ],
+    };
+    const seedPages = await service.resolveSeedPages(request);
 
-    // Assert
-    expect(mockPromptUnderstanding.understandPrompt).toHaveBeenCalledWith('learn quantum computing');
+    // Assert: the AI sees the full goal context, not just the title.
+    expect(mockPromptUnderstanding.understandPrompt).toHaveBeenCalledWith(request);
     expect(mockMediaWiki.search).toHaveBeenCalledTimes(3);
 
     // Verify unique resolved pages (takes the top match from search results)
+    // with mini-goal provenance preserved.
     expect(seedPages).toEqual([
-      { title: 'Quantum computing', pageid: 1 },
-      { title: 'Qubit', pageid: 3 },
-      { title: 'Quantum algorithm', pageid: 4 }
+      { page: { title: 'Quantum computing', pageid: 1 }, miniGoalId: null },
+      { page: { title: 'Qubit', pageid: 3 }, miniGoalId: 'mg-1' },
+      { page: { title: 'Quantum algorithm', pageid: 4 }, miniGoalId: 'mg-2' },
     ]);
   });
 
-  it('filters out search failures and duplicate resolved pages', async () => {
-    // Arrange
+  it('filters out search failures and deduplicates pages, preferring mini-goal provenance', async () => {
+    // Arrange: two topics resolve to the same page; one carries provenance.
     const mockPromptUnderstanding: PromptUnderstandingPort = {
-      understandPrompt: jest.fn().mockResolvedValue(['ml', 'machine learning']),
+      understandPrompt: jest.fn().mockResolvedValue([
+        { title: 'ML', miniGoalId: null },
+        { title: 'Machine learning', miniGoalId: 'mg-1' },
+        { title: 'Nonexistent', miniGoalId: null },
+      ]),
     };
 
-    const mockMediaWiki: MediaWikiPort = {
-      search: jest.fn().mockImplementation(async (query: string) => {
-        if (query === 'ml') {
-          return [{ title: 'Machine learning', pageid: 10 }];
-        }
-        if (query === 'machine learning') {
-          return [{ title: 'Machine learning', pageid: 10 }]; // duplicate
-        }
-        return [];
-      }),
-      getCategoriesAndLinks: jest.fn(),
-      getCategoryMembers: jest.fn(),
-      getPageText: jest.fn(),
-      getPagePlainText: jest.fn(),
-    };
-
+    const mockMediaWiki = makeMediaWiki(async (query: string) => {
+      if (query === 'ML' || query === 'Machine learning') {
+        return [{ title: 'Machine learning', pageid: 10 }];
+      }
+      return [];
+    });
 
     const service = makeWikipediaResolutionService({
       promptUnderstanding: mockPromptUnderstanding,
@@ -94,11 +102,11 @@ describe('Wikipedia Resolution Service', () => {
     });
 
     // Act
-    const seedPages = await service.resolveSeedPages('learn ML');
+    const seedPages = await service.resolveSeedPages({ prompt: 'learn ML' });
 
     // Assert
     expect(seedPages).toEqual([
-      { title: 'Machine learning', pageid: 10 }
+      { page: { title: 'Machine learning', pageid: 10 }, miniGoalId: 'mg-1' },
     ]);
   });
 });

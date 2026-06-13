@@ -154,6 +154,47 @@ describe('MediaWiki Wikipedia API Adapter', () => {
     expect(members).toEqual(['Sorting algorithm', 'Search algorithm']);
   });
 
+  it('strips non-prose elements (CSS, tables, math TeX, citations) from page sections', async () => {
+    const html = `
+      <div class="mw-parser-output">
+        <style data-mw-deduplicate="TemplateStyles:r123">.mw-parser-output .infobox{border:1px solid #a2a9b1;font-size:88%}</style>
+        <table class="infobox"><tbody><tr><th>Born</th><td>1912<table><tr><td>nested</td></tr></table></td></tr></tbody></table>
+        <p>Alan Turing was a mathematician<sup class="reference" id="cite_ref-1"><a href="#cite_note-1">[1]</a></sup> and computer scientist.</p>
+        <p>The formula <span class="mwe-math-element"><math><semantics><annotation encoding="application/x-tex">{\\displaystyle E=mc^{2}}</annotation></semantics></math></span> is famous.</p>
+        <h2><span class="mw-headline">Legacy</span></h2>
+        <p>His legacy endures&#8230; from 1912&#x2013;1954 &ndash; and beyond.</p>
+      </div>`;
+
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ parse: { title: 'Alan Turing', text: { '*': html } } }),
+    });
+    global.fetch = mockFetch as any;
+
+    const client = makeMediaWikiClient();
+    const sections = await client.getPageSections('Alan Turing');
+    const allText = sections.map((s) => `${s.title}\n${s.text}`).join('\n');
+
+    // Prose survives.
+    expect(allText).toContain('Alan Turing was a mathematician');
+    expect(allText).toContain('His legacy endures');
+
+    // CSS rule bodies, table contents, TeX source, and citation markers do not.
+    expect(allText).not.toContain('.infobox');
+    expect(allText).not.toContain('border:1px');
+    expect(allText).not.toContain('Born');
+    expect(allText).not.toContain('nested');
+    expect(allText).not.toContain('displaystyle');
+    expect(allText).not.toContain('[1]');
+    expect(allText).not.toContain('{');
+
+    // HTML entities are decoded, numeric and named alike.
+    expect(allText).toContain('endures…');
+    expect(allText).toContain('1912–1954');
+    expect(allText).toContain('– and beyond');
+  });
+
   it('fetches page raw text/wikitext', async () => {
     const mockParseResponse = {
       parse: {

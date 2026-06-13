@@ -9,34 +9,46 @@
  * 2. An ID is generated for each topic.
  * 3. The role, suggestedOrder, whyBelongs (description), and title are correctly persisted.
  * 4. The initial sourceId is null.
- *
- * TDD: Written before the use case implementation exists, ensuring we fail first (Red phase).
+ * 5. Topics are linked to mini-goals via seed provenance and token overlap.
  */
 
 import { makeSaveSyllabus } from '../save-syllabus';
-import type { SyllabusTopicRepo } from '../../ports/repositories';
+import type { MiniGoalRepo, SyllabusTopicRepo } from '../../ports/repositories';
 import type { IdGenerator } from '../../ports/system';
+import type { MiniGoal } from '../../../domain/entities/mini-goal';
 import type { Syllabus } from '../../../domain/entities/syllabus';
-import type { GoalId } from '../../../domain/values/ids';
+import type { GoalId, MiniGoalId } from '../../../domain/values/ids';
 import type { SyllabusTopic } from '../../../domain/entities/syllabus-topic';
+
+const goalId = 'g-101' as GoalId;
+
+function makeMocks(miniGoals: MiniGoal[] = []) {
+  const savedTopics: SyllabusTopic[] = [];
+  const syllabusTopicRepo: SyllabusTopicRepo = {
+    createMany: jest.fn().mockImplementation(async (topics) => {
+      savedTopics.push(...topics);
+    }),
+    listByGoal: jest.fn(),
+    setSourceId: jest.fn(),
+    deleteByGoal: jest.fn(),
+    deleteByMiniGoal: jest.fn(),
+  };
+  const miniGoalRepo: MiniGoalRepo = {
+    createMany: jest.fn(),
+    listByGoal: jest.fn().mockResolvedValue(miniGoals),
+    setStatus: jest.fn(),
+  };
+  let idCounter = 1;
+  const ids: IdGenerator = {
+    newId: jest.fn().mockImplementation(() => `st-${idCounter++}`),
+  };
+  return { savedTopics, syllabusTopicRepo, miniGoalRepo, ids };
+}
 
 describe('saveSyllabus Use Case', () => {
   it('maps each SyllabusNode in the syllabus sections to a SyllabusTopic entity and persists them', async () => {
-    // Arrange
-    const savedTopics: SyllabusTopic[] = [];
-    const mockRepo: SyllabusTopicRepo = {
-      createMany: jest.fn().mockImplementation(async (topics) => {
-        savedTopics.push(...topics);
-      }),
-      listByGoal: jest.fn(),
-    };
+    const { savedTopics, syllabusTopicRepo, miniGoalRepo, ids } = makeMocks();
 
-    let idCounter = 1;
-    const mockIds: IdGenerator = {
-      newId: jest.fn().mockImplementation(() => `st-${idCounter++}`),
-    };
-
-    const goalId = 'g-101' as GoalId;
     const syllabus: Syllabus = {
       prompt: 'machine learning',
       targetDomain: 'Machine learning',
@@ -70,16 +82,13 @@ describe('saveSyllabus Use Case', () => {
       ],
     };
 
-    const saveSyllabus = makeSaveSyllabus({
-      syllabusTopicRepo: mockRepo,
-      ids: mockIds,
-    });
+    const saveSyllabus = makeSaveSyllabus({ syllabusTopicRepo, miniGoalRepo, ids });
 
-    // Act
     await saveSyllabus({ goalId, syllabus });
 
-    // Assert
-    expect(mockRepo.createMany).toHaveBeenCalledTimes(1);
+    expect(syllabusTopicRepo.createMany).toHaveBeenCalledTimes(1);
+    // Approving a syllabus replaces any previous roadmap for the goal.
+    expect(syllabusTopicRepo.deleteByGoal).toHaveBeenCalledWith(goalId);
     expect(savedTopics).toHaveLength(2);
 
     expect(savedTopics[0]).toEqual({
@@ -91,6 +100,7 @@ describe('saveSyllabus Use Case', () => {
       role: 'prerequisite',
       wikipediaTitle: 'Linear regression',
       sourceId: null,
+      miniGoalId: null,
     });
 
     expect(savedTopics[1]).toEqual({
@@ -102,6 +112,115 @@ describe('saveSyllabus Use Case', () => {
       role: 'core',
       wikipediaTitle: 'Machine learning',
       sourceId: null,
+      miniGoalId: null,
     });
+  });
+
+  it('links topics to mini-goals using seed provenance first, then token overlap', async () => {
+    const miniGoals: MiniGoal[] = [
+      {
+        id: 'mg-1' as MiniGoalId,
+        goalId,
+        title: 'Understand neural networks',
+        successCriterion: 'Can explain backpropagation',
+        order: 1,
+        status: 'approved',
+      },
+      {
+        id: 'mg-2' as MiniGoalId,
+        goalId,
+        title: 'Apply regression models',
+        successCriterion: 'Can fit a linear regression',
+        order: 2,
+        status: 'approved',
+      },
+    ];
+    const { savedTopics, syllabusTopicRepo, miniGoalRepo, ids } = makeMocks(miniGoals);
+
+    const syllabus: Syllabus = {
+      prompt: 'machine learning',
+      targetDomain: 'Machine learning',
+      seedOrigins: [
+        { seedTitle: 'Artificial neural network', miniGoalId: 'mg-1' },
+        { seedTitle: 'Machine learning', miniGoalId: null },
+      ],
+      sections: [
+        {
+          title: 'Foundations',
+          pages: [
+            {
+              // Seed provenance: discovered via the mg-1 seed.
+              title: 'Perceptron',
+              whyBelongs: 'Discovered via "Artificial neural network"',
+              role: 'core',
+              difficulty: 'beginner',
+              suggestedOrder: 1,
+              prerequisites: [],
+              discoveredViaSeed: 'Artificial neural network',
+            },
+            {
+              // No seed provenance: falls back to token overlap with mg-2.
+              title: 'Linear regression',
+              whyBelongs: 'Discovered via "Machine learning"',
+              role: 'prerequisite',
+              difficulty: 'beginner',
+              suggestedOrder: 2,
+              prerequisites: [],
+              discoveredViaSeed: 'Machine learning',
+            },
+            {
+              // No signal at all: stays unlinked.
+              title: 'History of mathematics',
+              whyBelongs: 'Discovered via "Machine learning"',
+              role: 'reference',
+              difficulty: 'beginner',
+              suggestedOrder: 3,
+              prerequisites: [],
+              discoveredViaSeed: 'Machine learning',
+            },
+          ],
+        },
+      ],
+    };
+
+    const saveSyllabus = makeSaveSyllabus({ syllabusTopicRepo, miniGoalRepo, ids });
+
+    await saveSyllabus({ goalId, syllabus });
+
+    expect(savedTopics[0]!.miniGoalId).toBe('mg-1');
+    expect(savedTopics[1]!.miniGoalId).toBe('mg-2');
+    expect(savedTopics[2]!.miniGoalId).toBeNull();
+  });
+
+  it('scopes a mini-goal generation: links every topic to it and replaces only its topics', async () => {
+    const { savedTopics, syllabusTopicRepo, miniGoalRepo, ids } = makeMocks();
+
+    const syllabus: Syllabus = {
+      prompt: 'Understand neural networks',
+      targetDomain: 'Artificial neural network',
+      sections: [
+        {
+          title: 'Foundations',
+          pages: [
+            {
+              title: 'Perceptron',
+              whyBelongs: 'Foundational model',
+              role: 'core',
+              difficulty: 'beginner',
+              suggestedOrder: 1,
+              prerequisites: [],
+            },
+          ],
+        },
+      ],
+    };
+
+    const saveSyllabus = makeSaveSyllabus({ syllabusTopicRepo, miniGoalRepo, ids });
+
+    await saveSyllabus({ goalId, syllabus, miniGoalId: 'mg-7' as MiniGoalId });
+
+    expect(syllabusTopicRepo.deleteByMiniGoal).toHaveBeenCalledWith('mg-7');
+    expect(syllabusTopicRepo.deleteByGoal).not.toHaveBeenCalled();
+    expect(savedTopics[0]!.miniGoalId).toBe('mg-7');
   });
 });

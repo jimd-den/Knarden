@@ -9,6 +9,8 @@ export const defaultModels = {
   questionEngine: 'anthropic/claude-haiku-4.5',
   recallEvaluator: 'anthropic/claude-haiku-4.5',
   promptUnderstanding: 'anthropic/claude-haiku-4.5',
+  // Multi-round deliberation over search results needs stronger reasoning.
+  syllabusResearch: 'anthropic/claude-sonnet-4.5',
 } as const;
 
 export type ModelProfile = 'anthropic' | 'deepseek' | 'gemini';
@@ -128,6 +130,24 @@ export function makeOpenRouterClient(apiKey: string): OpenRouterClient {
     return content;
   }
 
+  /**
+   * Pulls the JSON object out of a model reply. Models ignore json mode in
+   * three common ways: prose before/after the object, markdown code fences,
+   * or both. Try the cheapest interpretation first, then dig deeper.
+   */
+  function extractJson(content: string): string {
+    const trimmed = content.trim();
+    if (trimmed.startsWith('{')) return trimmed;
+    // A fenced block anywhere in the reply.
+    const fence = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+    if (fence?.[1]?.trim().startsWith('{')) return fence[1].trim();
+    // The outermost object literal, ignoring surrounding prose.
+    const start = trimmed.indexOf('{');
+    const end = trimmed.lastIndexOf('}');
+    if (start !== -1 && end > start) return trimmed.slice(start, end + 1);
+    return trimmed;
+  }
+
   return {
     async completeJson(opts) {
       const temperature = opts.temperature ?? 0.4;
@@ -143,11 +163,14 @@ export function makeOpenRouterClient(apiKey: string): OpenRouterClient {
           temperature,
         });
         try {
-          // Models sometimes wrap JSON in code fences despite json mode.
-          const stripped = content.replace(/^```(?:json)?\s*|\s*```$/g, '');
-          return opts.schema.parse(JSON.parse(stripped));
+          return opts.schema.parse(JSON.parse(extractJson(content)));
         } catch (e) {
           lastError = e;
+          console.warn(
+            `[${new Date().toISOString()}] [completeJson] attempt ${attempt + 1} failed to parse model reply: ${
+              e instanceof Error ? e.message : String(e)
+            }. Raw reply starts: ${content.slice(0, 200)}`,
+          );
         }
       }
       throw new OpenRouterError(

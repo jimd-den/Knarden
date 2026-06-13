@@ -129,4 +129,5 @@ export const syllabusTopics = sqliteTable('syllabus_topics', {
   role: text('role', { enum: ['prerequisite', 'core', 'optional', 'reference'] }).notNull(),
   wikipediaTitle: text('wikipedia_title').notNull(),
   sourceId: text('source_id').references(() => sources.id),
+  miniGoalId: text('mini_goal_id').references(() => miniGoals.id),
 });

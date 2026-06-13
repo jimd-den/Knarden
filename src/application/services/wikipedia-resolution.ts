@@ -1,15 +1,22 @@
-import type { PromptUnderstandingPort } from '../ports/ai';
+import type { GoalDecompositionRequest, PromptUnderstandingPort } from '../ports/ai';
 import type { MediaWikiPage, MediaWikiPort } from '../../domain/ports/mediawiki';
 
 /**
  * Literate Documentation:
- * This service takes a raw learning prompt from the user, leverages LLM capabilities
- * (via PromptUnderstandingPort) to decompose the prompt into discrete, high-level subtopics,
- * and then resolves those subtopics to unique, canonical Wikipedia page titles and IDs
- * using the MediaWiki search API.
+ * This service takes the learner's goal (title, outcome statement, mini-goals),
+ * leverages LLM capabilities (via PromptUnderstandingPort) to decompose it into
+ * encyclopedic topics mapped back to mini-goals, and then resolves those topics
+ * to unique, canonical Wikipedia pages using the MediaWiki search API. Each
+ * resolved seed keeps the mini-goal provenance from the decomposition.
  * In Clean Architecture, this acts as an Application Service that coordinates the AI domain
  * capability and the content registry capability without hardcoding their infrastructure implementations.
  */
+
+/** A canonical Wikipedia seed page plus the mini-goal that motivated it. */
+export interface ResolvedSeedPage {
+  page: MediaWikiPage;
+  miniGoalId: string | null;
+}
 
 function logTelemetry(funcName: string, args: Record<string, any>, result?: any, error?: any) {
   const timestamp = new Date().toISOString();
@@ -29,25 +36,35 @@ export function makeWikipediaResolutionService(deps: {
   mediawiki: MediaWikiPort;
 }) {
   return {
-    async resolveSeedPages(rawPrompt: string): Promise<MediaWikiPage[]> {
+    async resolveSeedPages(request: GoalDecompositionRequest): Promise<ResolvedSeedPage[]> {
       const funcName = 'services.wikipediaResolution.resolveSeedPages';
-      const args = { rawPrompt };
+      const args = { prompt: request.prompt, miniGoals: request.miniGoals?.length ?? 0 };
 
       try {
-        const topics = await deps.promptUnderstanding.understandPrompt(rawPrompt);
-        
-        const seedPagesMap = new Map<number, MediaWikiPage>();
+        const topics = await deps.promptUnderstanding.understandPrompt(request);
+
+        const seedPagesMap = new Map<number, ResolvedSeedPage>();
 
         for (const topic of topics) {
-          const results = await deps.mediawiki.search(topic);
-          if (results.length > 0) {
-            const topMatch = results[0];
-            seedPagesMap.set(topMatch.pageid, topMatch);
+          const results = await deps.mediawiki.search(topic.title);
+          const topMatch = results[0];
+          if (!topMatch) continue;
+          const existing = seedPagesMap.get(topMatch.pageid);
+          // When two topics resolve to the same page, keep the mini-goal
+          // provenance — it is the more specific signal.
+          if (!existing || (!existing.miniGoalId && topic.miniGoalId)) {
+            seedPagesMap.set(topMatch.pageid, {
+              page: topMatch,
+              miniGoalId: topic.miniGoalId ?? null,
+            });
           }
         }
 
         const seedPages = Array.from(seedPagesMap.values());
-        logTelemetry(funcName, args, { count: seedPages.length, pages: seedPages.map(p => p.title) });
+        logTelemetry(funcName, args, {
+          count: seedPages.length,
+          pages: seedPages.map((s) => s.page.title),
+        });
         return seedPages;
       } catch (err) {
         logTelemetry(funcName, args, undefined, err);

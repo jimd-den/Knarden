@@ -58,8 +58,85 @@ export interface RecallEvaluatorPort {
   }): Promise<EvaluationResult>;
 }
 
+/** Everything the AI needs to understand what the learner is working toward. */
+export interface GoalDecompositionRequest {
+  /** The goal's title, e.g. "Machine learning". */
+  prompt: string;
+  /** What achieving the goal looks like, when the goal has one. */
+  outcomeStatement?: string;
+  /** The goal's mini-goals, so topics can be mapped back to them. */
+  miniGoals?: { id: string; title: string }[];
+}
+
+/**
+ * A single encyclopedic topic in the goal's decomposition. The title must be
+ * a canonical concept name that plausibly exists as a Wikipedia article
+ * ("Linear regression"), never an instruction or keyword fragment
+ * ("learn regression basics").
+ */
+export interface GoalTopic {
+  title: string;
+  /** The mini-goal this topic supports, or null when it serves the goal broadly. */
+  miniGoalId?: string | null;
+}
+
 export interface PromptUnderstandingPort {
-  understandPrompt(rawPrompt: string): Promise<string[]>;
+  understandPrompt(req: GoalDecompositionRequest): Promise<GoalTopic[]>;
+}
+
+/** A Wikipedia search the research loop should run next. */
+export interface ResearchQuery {
+  query: string;
+  /** The mini-goal this query serves, when known. */
+  miniGoalId?: string | null;
+}
+
+/** What one search query actually returned from Wikipedia. */
+export interface ResearchObservation {
+  query: string;
+  miniGoalId: string | null;
+  /** Title of the best match, or null when the search came back empty. */
+  topMatch: string | null;
+  /** Other candidate page titles from the same search. */
+  alternates: string[];
+  /** Categories of the top match — exposes disambiguation/list pages. */
+  categories: string[];
+}
+
+/** One round of the AI's deliberation over the source material. */
+export interface ResearchDeliberation {
+  /** User-visible assumptions the AI is making about the learner's intent. */
+  assumptions: string[];
+  /** Short user-visible explanation of this round's choices. */
+  reasoning: string;
+  /**
+   * Wikipedia pages confirmed as course seeds. Titles must come from the
+   * observations (top match or alternate) — never invented.
+   */
+  acceptedSeeds: { title: string; miniGoalId?: string | null }[];
+  /** Refined searches to run next round. Empty means the AI is satisfied. */
+  nextQueries: ResearchQuery[];
+}
+
+/**
+ * Iterative seed research: the AI proposes searches, observes what Wikipedia
+ * returns, and deliberates — keeping pages that serve the goal, re-searching
+ * where results missed. `userGuidance` carries the learner's steering text.
+ */
+export interface SyllabusResearchPort {
+  deliberate(req: {
+    goal: GoalDecompositionRequest;
+    userGuidance?: string;
+    /** Observations from the previous round's queries; empty on round 1. */
+    observations: ResearchObservation[];
+    /** Carried context from earlier rounds. */
+    previous?: {
+      assumptions: string[];
+      acceptedSeeds: { title: string; miniGoalId?: string | null }[];
+    };
+    round: number;
+    maxRounds: number;
+  }): Promise<ResearchDeliberation>;
 }
 
 export interface AiPorts {
@@ -68,6 +145,7 @@ export interface AiPorts {
   questionEngine: QuestionEnginePort;
   recallEvaluator: RecallEvaluatorPort;
   promptUnderstanding: PromptUnderstandingPort;
+  syllabusResearch: SyllabusResearchPort;
 }
 
 export interface ModelInfo {

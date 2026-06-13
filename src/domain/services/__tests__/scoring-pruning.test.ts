@@ -178,4 +178,50 @@ describe('scoreAndPrune', () => {
     const result = scoreAndPrune({ graph, outlinePages: [] });
     expect(result).toHaveLength(2);
   });
+
+  // -------------------------------------------------------------------------
+  // Goal-context relevance
+  // -------------------------------------------------------------------------
+
+  it('ranks pages matching goal-context terms above generically popular pages', () => {
+    // 'United States' has high in-degree (the classic off-topic hub page),
+    // but 'Neural network basics' matches the learner's goal context.
+    const graph = makeGraph([
+      makeNode('United States'),
+      makeNode('Neural network basics'),
+      makeNode('Page A'),
+      makeNode('Page B'),
+    ]);
+    const linkMap = new Map<string, string[]>([
+      ['Page A', ['United States']],
+      ['Page B', ['United States']],
+      ['Neural network basics', ['United States']],
+    ]);
+
+    const result = scoreAndPrune({
+      graph,
+      outlinePages: [],
+      linkMap,
+      contextTerms: ['neural network'],
+    });
+
+    const contextRank = result.findIndex((n) => n.title === 'Neural network basics');
+    const popularRank = result.findIndex((n) => n.title === 'United States');
+    expect(contextRank).toBeGreaterThanOrEqual(0);
+    expect(contextRank).toBeLessThan(popularRank);
+  });
+
+  it('caps the result at maxResults, keeping the highest-scored pages', () => {
+    const graph = makeGraph([
+      makeNode('Top', { depth: 0 }), // seed bonus → highest score
+      makeNode('Mid A'),
+      makeNode('Mid B'),
+      makeNode('Mid C'),
+    ]);
+
+    const result = scoreAndPrune({ graph, outlinePages: [], maxResults: 2 });
+
+    expect(result).toHaveLength(2);
+    expect(result[0]!.title).toBe('Top');
+  });
 });

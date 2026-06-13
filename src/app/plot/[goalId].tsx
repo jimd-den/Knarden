@@ -24,6 +24,7 @@ import { useServices } from '@/composition/ServicesProvider';
 import type { Goal } from '@/domain/entities/goal';
 import type { MiniGoal } from '@/domain/entities/mini-goal';
 import type { Source } from '@/domain/entities/source';
+import type { SyllabusTopic } from '@/domain/entities/syllabus-topic';
 import type { GoalId } from '@/domain/values/ids';
 import { AppText } from '@/presentation/components/AppText';
 import { AppTextInput } from '@/presentation/components/AppTextInput';
@@ -31,6 +32,7 @@ import { PrimaryButton } from '@/presentation/components/PrimaryButton';
 import { Screen } from '@/presentation/components/Screen';
 import { ScreenHeader } from '@/presentation/components/ScreenHeader';
 import { SheetModal } from '@/presentation/components/SheetModal';
+import { SyllabusResearchFlow } from '@/presentation/components/SyllabusResearchFlow';
 import { useTheme } from '@/presentation/theme/ThemeProvider';
 
 /** Shape of a single Wikipedia search result candidate. */
@@ -48,6 +50,7 @@ export default function PlotScreen() {
   const [goal, setGoal] = useState<Goal | null>(null);
   const [miniGoals, setMiniGoals] = useState<MiniGoal[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
+  const [syllabusTopics, setSyllabusTopics] = useState<SyllabusTopic[]>([]);
   const [addOpen, setAddOpen] = useState(false);
 
   // Pasted-text mode state
@@ -60,18 +63,24 @@ export default function PlotScreen() {
   const [wikiSearching, setWikiSearching] = useState(false);
   const [wikiAdding, setWikiAdding] = useState<string | null>(null); // title being ingested
 
+  // Syllabus generator mode state
+  const [researchOpen, setResearchOpen] = useState(false);
+  const [openingTopicId, setOpeningTopicId] = useState<string | null>(null);
+
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const id = goalId as GoalId;
-    const [g, mgs, srcs] = await Promise.all([
+    const [g, mgs, srcs, topics] = await Promise.all([
       services.repos.goalRepo.getById(id),
       services.repos.miniGoalRepo.listByGoal(id),
       services.repos.sourceRepo.listByGoal(id),
+      services.repos.syllabusTopicRepo.listByGoal(id),
     ]);
     setGoal(g);
     setMiniGoals(mgs);
     setSources(srcs);
+    setSyllabusTopics(topics);
   }, [services, goalId]);
 
   useFocusEffect(
@@ -181,6 +190,27 @@ export default function PlotScreen() {
     }
   };
 
+  /**
+   * Opens a syllabus topic for reading. First tap ingests the Wikipedia
+   * article and stores the sourceId on the topic; later taps go straight to
+   * the existing source.
+   */
+  const openTopic = async (topic: SyllabusTopic) => {
+    if (openingTopicId) return;
+    setOpeningTopicId(topic.id);
+    try {
+      const source = await services.openSyllabusTopic({ topic });
+      router.push(`/passage/${source.id}`);
+    } catch (e) {
+      Alert.alert(
+        'Could not open this topic',
+        e instanceof Error ? e.message : String(e),
+      );
+    } finally {
+      setOpeningTopicId(null);
+    }
+  };
+
   return (
     <Screen>
       <ScreenHeader backLabel="Garden" />
@@ -201,23 +231,134 @@ export default function PlotScreen() {
             Mini-goals
           </AppText>
           {miniGoals.map((mg) => (
-            <View
+            <Pressable
               key={mg.id}
-              style={{
+              accessibilityRole="button"
+              onPress={() => router.push(`/minigoal/${mg.id}?goalId=${goal.id}`)}
+              style={({ pressed }) => ({
                 backgroundColor: theme.colors.surface,
                 borderRadius: theme.radius.md,
                 borderWidth: 1,
                 borderColor: theme.colors.outline,
                 padding: theme.spacing.md,
                 gap: 2,
-              }}
+                opacity: pressed ? 0.9 : 1,
+              })}
             >
               <AppText role="title">{mg.title}</AppText>
               <AppText role="utility" color="textSecondary">
                 {mg.successCriterion}
               </AppText>
-            </View>
+            </Pressable>
           ))}
+        </View>
+
+        <View style={{ gap: theme.spacing.sm }}>
+          <AppText role="label" color="textSecondary">
+            Syllabus Roadmap
+          </AppText>
+          {syllabusTopics.length === 0 ? (
+            <View
+              style={{
+                backgroundColor: theme.colors.surface,
+                borderRadius: theme.radius.md,
+                borderWidth: 1,
+                borderColor: theme.colors.outline,
+                padding: theme.spacing.md,
+                gap: theme.spacing.sm,
+              }}
+            >
+              <AppText role="body" color="textSecondary">
+                Research Wikipedia with the AI, steer its focus, and build a structured reading path.
+              </AppText>
+              <PrimaryButton
+                label="Research a syllabus"
+                onPress={() => setResearchOpen(true)}
+              />
+            </View>
+          ) : (
+            <View style={{ gap: theme.spacing.sm }}>
+              {syllabusTopics.map((topic) => {
+                const linkedMiniGoal = topic.miniGoalId
+                  ? miniGoals.find((mg) => mg.id === topic.miniGoalId)
+                  : undefined;
+                const isOpening = openingTopicId === topic.id;
+                return (
+                  <Pressable
+                    key={topic.id}
+                    accessibilityRole="button"
+                    disabled={openingTopicId !== null}
+                    onPress={() => openTopic(topic)}
+                    style={({ pressed }) => ({
+                      backgroundColor: theme.colors.surface,
+                      borderRadius: theme.radius.md,
+                      borderWidth: 1,
+                      borderColor: theme.colors.outline,
+                      padding: theme.spacing.md,
+                      flexDirection: 'row',
+                      gap: theme.spacing.sm,
+                      alignItems: 'flex-start',
+                      opacity: pressed || (openingTopicId !== null && !isOpening) ? 0.6 : 1,
+                    })}
+                  >
+                    <View
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 12,
+                        backgroundColor: theme.colors.bg,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <AppText role="utility" style={{ fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
+                        {topic.order}
+                      </AppText>
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <AppText role="title" style={{ fontSize: 16 }}>{topic.title}</AppText>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 2 }}>
+                        <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.bg }}>
+                          <AppText role="utility" color="textSecondary" style={{ fontSize: 10, textTransform: 'capitalize' }}>
+                            {topic.role}
+                          </AppText>
+                        </View>
+                        {linkedMiniGoal && (
+                          <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.bg }}>
+                            <AppText role="utility" color="accent" style={{ fontSize: 10 }}>
+                              ↳ {linkedMiniGoal.title}
+                            </AppText>
+                          </View>
+                        )}
+                        {topic.sourceId && (
+                          <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.bg }}>
+                            <AppText role="utility" color="textSecondary" style={{ fontSize: 10 }}>
+                              In library
+                            </AppText>
+                          </View>
+                        )}
+                      </View>
+                      <AppText role="body" color="textSecondary" style={{ fontSize: 13, lineHeight: 18 }}>
+                        {topic.description}
+                      </AppText>
+                    </View>
+                    {isOpening && (
+                      <ActivityIndicator size="small" color={theme.colors.accent} />
+                    )}
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setResearchOpen(true)}
+                style={{ paddingVertical: theme.spacing.sm }}
+              >
+                <AppText role="utility" color="accent">
+                  Regenerate syllabus
+                </AppText>
+              </Pressable>
+            </View>
+          )}
         </View>
 
         <View style={{ gap: theme.spacing.sm }}>
@@ -393,6 +534,33 @@ export default function PlotScreen() {
           loading={busy}
         />
       </SheetModal>
+
+      <SyllabusResearchFlow
+        visible={researchOpen}
+        title={goal.title}
+        onClose={() => setResearchOpen(false)}
+        onSaved={() => void load()}
+        runResearch={(guidance, onEvent) =>
+          services.syllabusResearch.research({
+            goal: {
+              prompt: goal.title,
+              outcomeStatement: goal.outcomeStatement,
+              miniGoals: miniGoals.map((mg) => ({ id: mg.id, title: mg.title })),
+            },
+            userGuidance: guidance,
+            onEvent,
+          })
+        }
+        buildSyllabus={(seeds) =>
+          services.generateSyllabusPipeline({
+            prompt: goal.title,
+            outcomeStatement: goal.outcomeStatement,
+            miniGoals: miniGoals.map((mg) => ({ id: mg.id, title: mg.title })),
+            seeds,
+          })
+        }
+        saveSyllabus={(syllabus) => services.saveSyllabus({ goalId: goal.id, syllabus })}
+      />
     </Screen>
   );
 }

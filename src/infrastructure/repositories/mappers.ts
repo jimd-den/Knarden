@@ -114,4 +114,5 @@ export const toSyllabusTopic = (r: Row<typeof schema.syllabusTopics>) => ({
   role: r.role,
   wikipediaTitle: r.wikipediaTitle,
   sourceId: (r.sourceId as SourceId | null) ?? null,
+  miniGoalId: (r.miniGoalId as MiniGoal['id'] | null) ?? null,
 });

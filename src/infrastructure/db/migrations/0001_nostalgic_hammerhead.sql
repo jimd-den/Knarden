@@ -1,0 +1,1 @@
+ALTER TABLE `syllabus_topics` ADD `mini_goal_id` text REFERENCES mini_goals(id);

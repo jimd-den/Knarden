@@ -10,6 +10,8 @@ export interface SyllabusNode {
   difficulty: SyllabusDifficulty;
   suggestedOrder: number;
   prerequisites: string[];
+  /** Seed page whose crawl discovered this node — provenance for mini-goal linking. */
+  discoveredViaSeed?: string;
 }
 
 export interface SyllabusSection {
@@ -17,10 +19,19 @@ export interface SyllabusSection {
   pages: SyllabusNode[];
 }
 
+/** Records which mini-goal (if any) produced a seed page during resolution. */
+export interface SeedOrigin {
+  seedTitle: string;
+  /** MiniGoalId as a plain string, or null for AI/prompt-derived seeds. */
+  miniGoalId: string | null;
+}
+
 export interface Syllabus {
   prompt: string;
   targetDomain: string;
   sections: SyllabusSection[];
+  /** Seed provenance captured during generation; consumed at save time. */
+  seedOrigins?: SeedOrigin[];
 }
 
 // Zod schemas for validation
@@ -31,6 +42,7 @@ export const syllabusNodeSchema = z.object({
   difficulty: z.enum(['beginner', 'intermediate', 'advanced']),
   suggestedOrder: z.number().int().min(1),
   prerequisites: z.array(z.string()),
+  discoveredViaSeed: z.string().optional(),
 });
 
 export const syllabusSectionSchema = z.object({
@@ -38,10 +50,16 @@ export const syllabusSectionSchema = z.object({
   pages: z.array(syllabusNodeSchema),
 });
 
+export const seedOriginSchema = z.object({
+  seedTitle: z.string().min(1),
+  miniGoalId: z.string().nullable(),
+});
+
 export const syllabusSchema = z.object({
   prompt: z.string().min(1),
   targetDomain: z.string().min(1),
   sections: z.array(syllabusSectionSchema).min(1),
+  seedOrigins: z.array(seedOriginSchema).optional(),
 });
 
 export function validateSyllabusNode(data: unknown): asserts data is SyllabusNode {

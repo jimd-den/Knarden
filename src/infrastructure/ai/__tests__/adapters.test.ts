@@ -7,6 +7,7 @@ import {
   goalPlanSchema,
   questionsSchema,
   reframeSchema,
+  syllabusResearchSchema,
 } from '../prompts/schemas';
 
 describe('mock adapters are deterministic and well-formed', () => {
@@ -121,6 +122,16 @@ describe('openrouter response schemas accept recorded completions', () => {
         revisit: ['spacing improves retention'],
       }),
     ).not.toThrow();
+  });
+
+  it('syllabus research fixture tolerates omitted fields', () => {
+    const parsed = syllabusResearchSchema.parse({
+      acceptedSeeds: [{ title: 'Machine learning' }],
+    });
+    expect(parsed.assumptions).toEqual([]);
+    expect(parsed.reasoning).toBe('');
+    expect(parsed.nextQueries).toEqual([]);
+    expect(parsed.acceptedSeeds[0]!.title).toBe('Machine learning');
   });
 
   it('rejects out-of-range scores', () => {

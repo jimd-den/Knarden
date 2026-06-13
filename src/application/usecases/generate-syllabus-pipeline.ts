@@ -29,6 +29,26 @@ export interface GenerateSyllabusInput {
   prompt: string;
   maxDepth?: number;
   maxVisited?: number;
+  /** Cap on topics in the final syllabus. Keeps the roadmap focused. */
+  maxTopics?: number;
+  /**
+   * The goal's outcome statement. Part of the goal context the AI sees when
+   * decomposing the goal into topics, so seed pages reflect what the learner
+   * wants to achieve, not just the goal's (often terse) title.
+   */
+  outcomeStatement?: string;
+  /**
+   * The goal's mini-goals. The AI maps each decomposed topic to the mini-goal
+   * it supports; that seed→mini-goal provenance is recorded on the syllabus
+   * for save-time linking.
+   */
+  miniGoals?: { id: string; title: string }[];
+  /**
+   * Pre-vetted seed pages from the interactive research flow. When provided,
+   * the pipeline skips AI resolution entirely and builds the course from
+   * exactly these pages — the learner has already steered and approved them.
+   */
+  seeds?: { title: string; miniGoalId: string | null }[];
 }
 
 export function makeGenerateSyllabusPipeline(deps: {
@@ -50,14 +70,31 @@ export function makeGenerateSyllabusPipeline(deps: {
 
     const maxDepth = input.maxDepth ?? 2;
     const maxVisited = input.maxVisited ?? 50;
+    const maxTopics = input.maxTopics ?? 24;
 
-    // 1. Resolve seed pages using Prompt Understanding and Wikipedia Search.
-    const seeds = await resolutionService.resolveSeedPages(input.prompt);
-    if (seeds.length === 0) {
+    // 1. Resolve seed pages. Pre-vetted seeds from the research flow win;
+    // otherwise the AI decomposes the goal (title, outcome statement,
+    // mini-goals) into canonical encyclopedic topics, each mapped to the
+    // mini-goal it supports, and the resolution service searches Wikipedia
+    // for each topic. Seeds carry mini-goal provenance either way, which
+    // saveSyllabus later uses to link topics back to mini-goals.
+    let seedMiniGoalIds: Map<string, string | null>;
+    if (input.seeds && input.seeds.length > 0) {
+      seedMiniGoalIds = new Map(input.seeds.map((s) => [s.title, s.miniGoalId]));
+    } else {
+      const resolved = await resolutionService.resolveSeedPages({
+        prompt: input.prompt,
+        outcomeStatement: input.outcomeStatement,
+        miniGoals: input.miniGoals,
+      });
+      seedMiniGoalIds = new Map(resolved.map((s) => [s.page.title, s.miniGoalId]));
+    }
+
+    if (seedMiniGoalIds.size === 0) {
       throw new Error(`Could not resolve any Wikipedia seed pages for prompt: ${input.prompt}`);
     }
 
-    const seedTitles = seeds.map((s) => s.title);
+    const seedTitles = Array.from(seedMiniGoalIds.keys());
 
     // 2. Query outline pages.
     // Wikipedia outlines usually follow the title format "Outline of <Topic>".
@@ -70,7 +107,7 @@ export function makeGenerateSyllabusPipeline(deps: {
         if (outlineDetails && outlineDetails.links) {
           outlinePages.push(...outlineDetails.links);
         }
-      } catch (err) {
+      } catch {
         // Outline page might not exist on Wikipedia. This is expected and handled gracefully.
         console.log(
           `[${new Date().toISOString()}] [generateSyllabusPipeline] Outline not found for "${title}". Skipping outline bonus.`,
@@ -100,10 +137,21 @@ export function makeGenerateSyllabusPipeline(deps: {
     });
 
     // 4. Rank, score, and prune the local neighbourhood topic graph.
+    // Context terms tie the ranking back to the learner's goal: seed titles
+    // (the AI's topic decomposition of the goal), mini-goal titles, and the
+    // raw prompt words. Without them, generic high-in-degree pages dominate.
+    const contextTerms = [
+      ...seedTitles,
+      ...(input.miniGoals ?? []).map((m) => m.title),
+      ...input.prompt.split(/[^a-zA-Z0-9]+/).filter((w) => w.length > 3),
+    ].map((t) => t.toLowerCase());
+
     const scoredNodes = scoreAndPrune({
       graph,
       outlinePages,
       linkMap,
+      contextTerms,
+      maxResults: maxTopics,
     });
 
     // 5. Assemble scored nodes into structured DAG sections.
@@ -113,9 +161,16 @@ export function makeGenerateSyllabusPipeline(deps: {
       prompt: input.prompt,
     });
 
+    // Seed provenance travels with the syllabus so saveSyllabus can link
+    // each topic to the mini-goal whose seed discovered it.
+    syllabus.seedOrigins = Array.from(seedMiniGoalIds.entries()).map(
+      ([seedTitle, miniGoalId]) => ({ seedTitle, miniGoalId }),
+    );
+
     // We canonicalize targetDomain to the top resolved seed title
-    if (seeds.length > 0) {
-      syllabus.targetDomain = seeds[0].title;
+    const firstSeedTitle = seedTitles[0];
+    if (firstSeedTitle) {
+      syllabus.targetDomain = firstSeedTitle;
     }
 
     console.log(

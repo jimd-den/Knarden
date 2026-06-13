@@ -27,7 +27,9 @@ describe('GenerateSyllabusPipeline Use Case', () => {
   it('orchestrates prompt understanding, Wikipedia seed resolution, BFS traversal, scoring, pruning, and topological sorting', async () => {
     // Arrange
     const mockPromptUnderstanding: PromptUnderstandingPort = {
-      understandPrompt: jest.fn().mockResolvedValue(['machine learning']),
+      understandPrompt: jest.fn().mockResolvedValue([
+        { title: 'machine learning', miniGoalId: null },
+      ]),
     };
 
     const mockMediaWiki: MediaWikiPort = {
@@ -114,9 +116,71 @@ describe('GenerateSyllabusPipeline Use Case', () => {
     expect(mockMediaWiki.getCategoriesAndLinks).toHaveBeenCalledWith('Outline of Machine learning');
   });
 
+  it('passes the full goal context to the AI topic decomposition and records seed provenance', async () => {
+    const mockPromptUnderstanding: PromptUnderstandingPort = {
+      understandPrompt: jest.fn().mockResolvedValue([
+        { title: 'Machine learning', miniGoalId: null },
+        { title: 'Artificial neural network', miniGoalId: 'mg-1' },
+      ]),
+    };
+
+    const mockMediaWiki: MediaWikiPort = {
+      search: jest.fn().mockImplementation(async (query: string) => {
+        if (query === 'Machine learning') {
+          return [{ title: 'Machine learning', pageid: 101 }];
+        }
+        if (query === 'Artificial neural network') {
+          return [{ title: 'Artificial neural network', pageid: 202 }];
+        }
+        return [];
+      }),
+      getCategoriesAndLinks: jest.fn().mockResolvedValue({ categories: [], links: [] }),
+      getCategoryMembers: jest.fn().mockResolvedValue([]),
+      getPageSections: jest.fn().mockResolvedValue([]),
+      getPageText: jest.fn().mockResolvedValue(''),
+      getPagePlainText: jest.fn().mockResolvedValue(''),
+    };
+
+    const usecase = makeGenerateSyllabusPipeline({
+      promptUnderstanding: mockPromptUnderstanding,
+      mediawiki: mockMediaWiki,
+    });
+
+    const syllabus = await usecase({
+      prompt: 'machine learning',
+      outcomeStatement: 'Build a working image classifier',
+      miniGoals: [{ id: 'mg-1', title: 'Understand neural networks' }],
+      maxDepth: 1,
+      maxVisited: 10,
+    });
+
+    // The AI topic decomposition must receive the whole goal structure —
+    // title, outcome statement, and mini-goals with their ids.
+    expect(mockPromptUnderstanding.understandPrompt).toHaveBeenCalledWith({
+      prompt: 'machine learning',
+      outcomeStatement: 'Build a working image classifier',
+      miniGoals: [{ id: 'mg-1', title: 'Understand neural networks' }],
+    });
+
+    // Each AI topic becomes a Wikipedia search query.
+    expect(mockMediaWiki.search).toHaveBeenCalledWith('Artificial neural network');
+
+    // Seed provenance is recorded for save-time mini-goal linking.
+    expect(syllabus.seedOrigins).toContainEqual({
+      seedTitle: 'Artificial neural network',
+      miniGoalId: 'mg-1',
+    });
+    expect(syllabus.seedOrigins).toContainEqual({
+      seedTitle: 'Machine learning',
+      miniGoalId: null,
+    });
+  });
+
   it('handles the case where no seeds are resolved', async () => {
     const mockPromptUnderstanding: PromptUnderstandingPort = {
-      understandPrompt: jest.fn().mockResolvedValue(['nonexistent topic']),
+      understandPrompt: jest.fn().mockResolvedValue([
+        { title: 'nonexistent topic', miniGoalId: null },
+      ]),
     };
     const mockMediaWiki: MediaWikiPort = {
       search: jest.fn().mockResolvedValue([]),
