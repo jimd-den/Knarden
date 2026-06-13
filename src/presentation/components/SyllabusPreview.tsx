@@ -111,8 +111,32 @@ export function SyllabusPreview({
                       </View>
 
                       <AppText role="body" color="textSecondary" style={styles.pageDescription}>
-                        {page.whyBelongs}
+                        {page.whyRead ?? page.whyBelongs}
                       </AppText>
+
+                      {page.articleCritique ? (
+                        <AppText role="body" color="textSecondary" style={styles.critique}>
+                          ⚠ {page.articleCritique}
+                        </AppText>
+                      ) : null}
+
+                      {page.keySublinks && page.keySublinks.length > 0 ? (
+                        <View style={styles.sublinksContainer}>
+                          <AppText role="label" color="textSecondary" style={styles.sublinksLabel}>
+                            Read next:
+                          </AppText>
+                          {page.keySublinks.map((link) => (
+                            <AppText
+                              key={link}
+                              role="utility"
+                              color="accent"
+                              style={styles.sublinkItem}
+                            >
+                              → {link}
+                            </AppText>
+                          ))}
+                        </View>
+                      ) : null}
                     </View>
                   </View>
                 ))}
@@ -227,6 +251,26 @@ const styles = StyleSheet.create({
   pageDescription: {
     fontSize: 13,
     lineHeight: 18,
+  },
+  critique: {
+    fontSize: 12,
+    lineHeight: 17,
+    fontStyle: 'italic',
+    opacity: 0.75,
+  },
+  sublinksContainer: {
+    gap: 2,
+    paddingTop: 4,
+  },
+  sublinksLabel: {
+    fontSize: 11,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  sublinkItem: {
+    fontSize: 12,
+    lineHeight: 17,
   },
   footer: {
     padding: 16,

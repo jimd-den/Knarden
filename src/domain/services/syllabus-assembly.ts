@@ -68,6 +68,12 @@ export interface AssembleSyllabusParams {
   linkMap: Map<string, string[]>;
   /** The original user prompt (e.g., "Machine Learning"). */
   prompt: string;
+  /**
+   * Optional per-seed rationale from the research deliberation, keyed by
+   * Wikipedia page title. Used to populate whyRead and articleCritique on
+   * each SyllabusNode when available.
+   */
+  rationale?: Map<string, { whyRead?: string; articleCritique?: string }>;
 }
 
 // ---------------------------------------------------------------------------
@@ -242,6 +248,8 @@ function toSyllabusNode(
   suggestedOrder: number,
   sectionName: SectionName,
   maxScore: number,
+  rationale?: { whyRead?: string; articleCritique?: string },
+  keySublinks?: string[],
 ): SyllabusNode {
   const fraction = maxScore > 0 ? node.score / maxScore : 0;
 
@@ -258,13 +266,19 @@ function toSyllabusNode(
       ? 'intermediate'
       : 'advanced';
 
+  const whyRead = rationale?.whyRead;
+  const articleCritique = rationale?.articleCritique;
+
   return {
     title,
-    whyBelongs: `Discovered via "${node.discoveredViaSeed}" with relevance score ${node.score}.`,
+    whyBelongs: whyRead ?? `Discovered via "${node.discoveredViaSeed}" with relevance score ${node.score}.`,
+    whyRead,
+    articleCritique,
+    keySublinks: keySublinks && keySublinks.length > 0 ? keySublinks : undefined,
     role,
     difficulty,
     suggestedOrder,
-    prerequisites: [],  // Prerequisite links are encoded by study order position.
+    prerequisites: [],
     discoveredViaSeed: node.discoveredViaSeed,
   };
 }
@@ -287,7 +301,7 @@ function toSyllabusNode(
  * @returns A fully assembled Syllabus ready for user review and persistence.
  */
 export function assembleSyllabus(params: AssembleSyllabusParams): Syllabus {
-  const { nodes, linkMap, prompt } = params;
+  const { nodes, linkMap, prompt, rationale } = params;
 
   const timestamp = new Date().toISOString();
   console.log(
@@ -313,7 +327,21 @@ export function assembleSyllabus(params: AssembleSyllabusParams): Syllabus {
     const titles = sectionMap.get(sectionName) ?? [];
     const pages: SyllabusNode[] = titles.map((title) => {
       const node = nodeMap.get(title)!;
-      const syllabusNode = toSyllabusNode(title, node, orderCounter, sectionName, maxScore);
+      // Key sublinks: outgoing links from this page that are in the scored set,
+      // sorted by relevance score so the most important neighbors appear first.
+      const keySublinks = (linkMap.get(title) ?? [])
+        .filter((link) => nodeSet.has(link))
+        .sort((a, b) => (scoreLookup.get(b) ?? 0) - (scoreLookup.get(a) ?? 0))
+        .slice(0, 5);
+      const syllabusNode = toSyllabusNode(
+        title,
+        node,
+        orderCounter,
+        sectionName,
+        maxScore,
+        rationale?.get(title),
+        keySublinks,
+      );
       orderCounter++;
       return syllabusNode;
     });

@@ -12,6 +12,12 @@ export interface SyllabusNode {
   prerequisites: string[];
   /** Seed page whose crawl discovered this node — provenance for mini-goal linking. */
   discoveredViaSeed?: string;
+  /** One sentence explaining why the learner should read this page for their goal. */
+  whyRead?: string;
+  /** Known gap or weakness in this Wikipedia article the learner should be aware of. */
+  articleCritique?: string;
+  /** Most relevant outgoing links from this page, in recommended reading priority. */
+  keySublinks?: string[];
 }
 
 export interface SyllabusSection {
@@ -43,6 +49,9 @@ export const syllabusNodeSchema = z.object({
   suggestedOrder: z.number().int().min(1),
   prerequisites: z.array(z.string()),
   discoveredViaSeed: z.string().optional(),
+  whyRead: z.string().optional(),
+  articleCritique: z.string().optional(),
+  keySublinks: z.array(z.string()).optional(),
 });
 
 export const syllabusSectionSchema = z.object({
