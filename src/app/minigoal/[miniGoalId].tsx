@@ -188,8 +188,13 @@ export default function MiniGoalScreen() {
           services.generateSyllabusPipeline({
             prompt: miniGoal.title,
             outcomeStatement: miniGoal.successCriterion,
-            // Scoped course: every seed serves this mini-goal.
-            seeds: seeds.map((s) => ({ title: s.title, miniGoalId: miniGoal.id })),
+            // Scoped course: every seed serves this mini-goal; carry rationale through.
+            seeds: seeds.map((s) => ({
+              title: s.title,
+              miniGoalId: miniGoal.id,
+              whyRead: s.whyRead,
+              articleCritique: s.articleCritique,
+            })),
           })
         }
         saveSyllabus={(syllabus) =>

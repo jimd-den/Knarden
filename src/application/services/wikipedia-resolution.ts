@@ -31,6 +31,41 @@ function logTelemetry(funcName: string, args: Record<string, any>, result?: any,
   }
 }
 
+/**
+ * Scores a Wikipedia search result candidate for how well it matches the
+ * intended topic query and the user's broader domain keywords.
+ *
+ * Uses title-based scoring only (no extra API calls):
+ * - Exact title match → very high score (takes priority over everything else)
+ * - Query word overlap → each matching word adds +10
+ * - Domain keyword overlap → each matching domain word adds +3
+ *
+ * This prevents blindly accepting results[0] when the first hit happens to be
+ * from an unrelated domain (e.g., returning "Akkadian" for a query about
+ * "Maya script" because an overly generic topic was decomposed).
+ */
+function scoreSeedCandidate(
+  candidateTitle: string,
+  topicTitle: string,
+  domainKeywords: string[],
+): number {
+  const candidateLower = candidateTitle.toLowerCase();
+  const topicLower = topicTitle.toLowerCase();
+
+  if (candidateLower === topicLower) return 10000;
+
+  let score = 0;
+  const topicWords = topicLower.split(/\W+/).filter((w) => w.length > 2);
+  for (const word of topicWords) {
+    if (candidateLower.includes(word)) score += 10;
+  }
+  const domainWords = domainKeywords.filter((w) => w.length > 2);
+  for (const word of domainWords) {
+    if (candidateLower.includes(word)) score += 3;
+  }
+  return score;
+}
+
 export function makeWikipediaResolutionService(deps: {
   promptUnderstanding: PromptUnderstandingPort;
   mediawiki: MediaWikiPort;
@@ -43,12 +78,31 @@ export function makeWikipediaResolutionService(deps: {
       try {
         const topics = await deps.promptUnderstanding.understandPrompt(request);
 
+        // Build a flat list of domain keywords from the goal prompt and mini-goals
+        // so the candidate scorer can reward results that stay in the user's domain.
+        const domainKeywords = [
+          request.prompt,
+          ...(request.miniGoals ?? []).map((mg) => mg.title),
+        ]
+          .flatMap((t) => t.toLowerCase().split(/\W+/))
+          .filter((w) => w.length > 2);
+
         const seedPagesMap = new Map<number, ResolvedSeedPage>();
 
         for (const topic of topics) {
           const results = await deps.mediawiki.search(topic.title);
-          const topMatch = results[0];
+          if (results.length === 0) continue;
+
+          // Pick the best domain-matching candidate from the top 10 results
+          // rather than blindly trusting the first result.
+          const best = results
+            .slice(0, 10)
+            .map((r) => ({ page: r, score: scoreSeedCandidate(r.title, topic.title, domainKeywords) }))
+            .sort((a, b) => b.score - a.score)[0];
+
+          const topMatch = best?.page;
           if (!topMatch) continue;
+
           const existing = seedPagesMap.get(topMatch.pageid);
           // When two topics resolve to the same page, keep the mini-goal
           // provenance — it is the more specific signal.

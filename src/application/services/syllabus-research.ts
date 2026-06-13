@@ -30,6 +30,10 @@ import type { MediaWikiPort } from '../../domain/ports/mediawiki';
 export interface ResearchSeed {
   title: string;
   miniGoalId: string | null;
+  /** Why the learner should read this page for their goal. */
+  whyRead?: string;
+  /** Known gap or weakness in this Wikipedia article. */
+  articleCritique?: string;
 }
 
 /** One completed deliberation round, for display in the status report. */
@@ -118,7 +122,12 @@ export function makeSyllabusResearchService(deps: {
   ): ResearchSeed[] {
     return deliberation.acceptedSeeds
       .filter((s) => observedTitles.has(s.title))
-      .map((s) => ({ title: s.title, miniGoalId: s.miniGoalId ?? null }));
+      .map((s) => ({
+        title: s.title,
+        miniGoalId: s.miniGoalId ?? null,
+        whyRead: s.whyRead,
+        articleCritique: s.articleCritique,
+      }));
   }
 
   return {

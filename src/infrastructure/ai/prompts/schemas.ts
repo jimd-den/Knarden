@@ -55,6 +55,8 @@ export const syllabusResearchSchema = z.object({
       z.object({
         title: z.string().min(1),
         miniGoalId: z.string().nullable().optional(),
+        whyRead: z.string().optional(),
+        articleCritique: z.string().optional(),
       }),
     )
     .default([]),

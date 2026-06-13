@@ -113,7 +113,14 @@ export interface ResearchDeliberation {
    * Wikipedia pages confirmed as course seeds. Titles must come from the
    * observations (top match or alternate) — never invented.
    */
-  acceptedSeeds: { title: string; miniGoalId?: string | null }[];
+  acceptedSeeds: {
+    title: string;
+    miniGoalId?: string | null;
+    /** One sentence: why the learner should read this page for their goal. */
+    whyRead?: string;
+    /** One sentence: what is missing or weak in this Wikipedia article. */
+    articleCritique?: string;
+  }[];
   /** Refined searches to run next round. Empty means the AI is satisfied. */
   nextQueries: ResearchQuery[];
 }

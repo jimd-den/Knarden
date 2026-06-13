@@ -138,6 +138,8 @@ export function makeOpenRouterAiPorts(
           acceptedSeeds: result.acceptedSeeds.map((s) => ({
             title: s.title,
             miniGoalId: cleanId(s.miniGoalId),
+            whyRead: s.whyRead,
+            articleCritique: s.articleCritique,
           })),
           nextQueries: result.nextQueries.map((q) => ({
             query: q.query,
