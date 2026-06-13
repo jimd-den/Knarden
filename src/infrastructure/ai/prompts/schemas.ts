@@ -69,6 +69,19 @@ export const syllabusResearchSchema = z.object({
     .default([]),
 });
 
+/**
+ * Supplemental topic report. Tolerant of omitted arrays so a model that drops
+ * one section does not fail the whole generation — the report is assistive.
+ */
+export const topicReportSchema = z.object({
+  overview: z.string().min(1),
+  keyConcepts: z.array(z.string()).default([]),
+  practicalRelevance: z.string().default(''),
+  limitations: z.string().default(''),
+  followUpReadings: z.array(z.string()).default([]),
+  openQuestions: z.array(z.string()).default([]),
+});
+
 export const promptUnderstandingSchema = z.object({
   topics: z
     .array(

@@ -25,7 +25,9 @@ import type { Goal } from '@/domain/entities/goal';
 import type { MiniGoal } from '@/domain/entities/mini-goal';
 import type { Source } from '@/domain/entities/source';
 import type { SyllabusTopic } from '@/domain/entities/syllabus-topic';
+import type { TopicReport } from '@/domain/entities/topic-report';
 import type { GoalId } from '@/domain/values/ids';
+import { coverageNeedsReport } from '@/domain/values/coverage-status';
 import { AppText } from '@/presentation/components/AppText';
 import { AppTextInput } from '@/presentation/components/AppTextInput';
 import { PrimaryButton } from '@/presentation/components/PrimaryButton';
@@ -33,6 +35,7 @@ import { Screen } from '@/presentation/components/Screen';
 import { ScreenHeader } from '@/presentation/components/ScreenHeader';
 import { SheetModal } from '@/presentation/components/SheetModal';
 import { SyllabusResearchFlow } from '@/presentation/components/SyllabusResearchFlow';
+import { TopicReportSheet } from '@/presentation/components/TopicReportSheet';
 import { useTheme } from '@/presentation/theme/ThemeProvider';
 
 /** Shape of a single Wikipedia search result candidate. */
@@ -66,6 +69,12 @@ export default function PlotScreen() {
   // Syllabus generator mode state
   const [researchOpen, setResearchOpen] = useState(false);
   const [openingTopicId, setOpeningTopicId] = useState<string | null>(null);
+
+  // Supplemental report state
+  const [reportOpen, setReportOpen] = useState(false);
+  const [report, setReport] = useState<TopicReport | null>(null);
+  const [reportTopicTitle, setReportTopicTitle] = useState('');
+  const [reportBusyTopicId, setReportBusyTopicId] = useState<string | null>(null);
 
   const [busy, setBusy] = useState(false);
 
@@ -199,7 +208,15 @@ export default function PlotScreen() {
     if (openingTopicId) return;
     setOpeningTopicId(topic.id);
     try {
-      const source = await services.openSyllabusTopic({ topic });
+      // A generated-only chapter (no Wikipedia anchor) is read from its AI
+      // report. Generate it on first open, then read it inline like any other
+      // chapter of the textbook.
+      let t = topic;
+      if (t.wikipediaTitle.trim() === '' && !t.reportId) {
+        const generated = await services.generateTopicReport({ topic: t });
+        t = { ...t, reportId: generated.id };
+      }
+      const source = await services.openSyllabusTopic({ topic: t });
       router.push(`/passage/${source.id}`);
     } catch (e) {
       Alert.alert(
@@ -208,6 +225,40 @@ export default function PlotScreen() {
       );
     } finally {
       setOpeningTopicId(null);
+    }
+  };
+
+  /**
+   * Generates a supplemental report for a thin/missing topic, then opens it.
+   * The report is a separate AI-generated artifact — it never replaces the
+   * topic's Wikipedia source.
+   */
+  const generateReport = async (topic: SyllabusTopic) => {
+    if (reportBusyTopicId) return;
+    setReportBusyTopicId(topic.id);
+    try {
+      const generated = await services.generateTopicReport({ topic });
+      setReport(generated);
+      setReportTopicTitle(topic.title);
+      setReportOpen(true);
+      await load();
+    } catch (e) {
+      Alert.alert('Could not generate report', e instanceof Error ? e.message : String(e));
+    } finally {
+      setReportBusyTopicId(null);
+    }
+  };
+
+  /** Opens the existing report for a topic that already has one. */
+  const viewReport = async (topic: SyllabusTopic) => {
+    if (!topic.reportId) return;
+    try {
+      const existing = await services.repos.topicReportRepo.getById(topic.reportId);
+      setReport(existing);
+      setReportTopicTitle(topic.title);
+      setReportOpen(true);
+    } catch (e) {
+      Alert.alert('Could not open report', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -283,6 +334,9 @@ export default function PlotScreen() {
                   ? miniGoals.find((mg) => mg.id === topic.miniGoalId)
                   : undefined;
                 const isOpening = openingTopicId === topic.id;
+                // A generated-only chapter has no Wikipedia anchor; it is read
+                // from its AI report, generated on first open.
+                const isGenerated = topic.wikipediaTitle.trim() === '';
                 return (
                   <Pressable
                     key={topic.id}
@@ -337,10 +391,68 @@ export default function PlotScreen() {
                             </AppText>
                           </View>
                         )}
+                        {isGenerated ? (
+                          <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.accent + '20' }}>
+                            <AppText role="utility" color="accent" style={{ fontSize: 10 }}>
+                              {topic.reportId || topic.sourceId ? 'AI chapter' : 'AI chapter · tap to generate'}
+                            </AppText>
+                          </View>
+                        ) : (
+                          <>
+                            {topic.reportId && (
+                              <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.accent + '20' }}>
+                                <AppText role="utility" color="accent" style={{ fontSize: 10 }}>
+                                  AI-supplemented
+                                </AppText>
+                              </View>
+                            )}
+                            {topic.coverageStatus !== 'sufficient' && (
+                              <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.bg }}>
+                                <AppText role="utility" color="textSecondary" style={{ fontSize: 10 }}>
+                                  {topic.coverageStatus} coverage
+                                </AppText>
+                              </View>
+                            )}
+                          </>
+                        )}
                       </View>
                       <AppText role="body" color="textSecondary" style={{ fontSize: 13, lineHeight: 18 }}>
-                        {topic.description}
+                        {topic.whyHelpful || topic.description}
                       </AppText>
+                      {topic.relevantSections.length > 0 && (
+                        <AppText role="utility" color="textSecondary" style={{ fontSize: 11, lineHeight: 15 }}>
+                          Sections: {topic.relevantSections.join(', ')}
+                        </AppText>
+                      )}
+                      {topic.recommendedNextTitles.length > 0 && (
+                        <AppText role="utility" color="textSecondary" style={{ fontSize: 11, lineHeight: 15 }}>
+                          Read next: {topic.recommendedNextTitles.join(', ')}
+                        </AppText>
+                      )}
+                      {/* Source-backed chapters can be complemented with a
+                          supplemental report. Generated-only chapters are read
+                          directly (tap), so they need no separate action. */}
+                      {!isGenerated && (
+                        <View style={{ flexDirection: 'row', gap: theme.spacing.md, marginTop: 4 }}>
+                          {topic.reportId ? (
+                            <Pressable accessibilityRole="button" onPress={() => viewReport(topic)}>
+                              <AppText role="utility" color="accent" style={{ fontSize: 12 }}>
+                                View report
+                              </AppText>
+                            </Pressable>
+                          ) : coverageNeedsReport(topic.coverageStatus) ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              disabled={reportBusyTopicId !== null}
+                              onPress={() => generateReport(topic)}
+                            >
+                              <AppText role="utility" color="accent" style={{ fontSize: 12 }}>
+                                {reportBusyTopicId === topic.id ? 'Generating…' : 'Generate report'}
+                              </AppText>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      )}
                     </View>
                     {isOpening && (
                       <ActivityIndicator size="small" color={theme.colors.accent} />
@@ -560,6 +672,13 @@ export default function PlotScreen() {
           })
         }
         saveSyllabus={(syllabus) => services.saveSyllabus({ goalId: goal.id, syllabus })}
+      />
+
+      <TopicReportSheet
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+        topicTitle={reportTopicTitle}
+        report={report}
       />
     </Screen>
   );

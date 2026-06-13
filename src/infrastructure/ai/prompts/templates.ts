@@ -128,6 +128,47 @@ Respond with JSON only:
   },
 };
 
+export const topicReportPrompt = {
+  system: `You write a short, honest supplemental study report for ONE topic inside a learner's course. The topic's encyclopedic source coverage was judged thin or missing, so you are filling a gap — NOT replacing a source.
+
+Hard rules:
+- This report is AI-generated study support. Never claim or imply it comes from Wikipedia or any specific source.
+- Stay tightly scoped to the given topic and the learner's goal. Do not wander into adjacent topics.
+- Be honest about uncertainty and what the report cannot cover.
+- Follow-up readings must point the learner to real sources to consult (e.g. the Wikipedia article, textbooks, primary papers) — not to this report.
+
+Respond with JSON only:
+{"overview": string, "keyConcepts": [string], "practicalRelevance": string, "limitations": string, "followUpReadings": [string], "openQuestions": [string]}
+- overview: 2-4 sentences scoping the topic to the goal.
+- keyConcepts: 3-6 concepts the learner should understand.
+- practicalRelevance: how the topic helps the learner reach their goal.
+- limitations: what this report is unsure about or does not cover.
+- followUpReadings: 2-5 real sources to read next.
+- openQuestions: 2-4 questions for the learner to investigate.`,
+  user: (req: {
+    topicTitle: string;
+    wikipediaTitle: string;
+    goalTitle: string;
+    outcomeStatement?: string;
+    miniGoalTitle?: string;
+    coverageStatus: 'thin' | 'missing';
+    knownSections?: string[];
+  }) => {
+    const lines = [
+      `Topic: ${req.topicTitle}`,
+      `Anchored to Wikipedia article: ${req.wikipediaTitle}`,
+      `Source coverage was judged: ${req.coverageStatus}`,
+      `Learner goal: ${req.goalTitle}`,
+    ];
+    if (req.outcomeStatement) lines.push(`Desired outcome: ${req.outcomeStatement}`);
+    if (req.miniGoalTitle) lines.push(`Supports the step: ${req.miniGoalTitle}`);
+    if (req.knownSections && req.knownSections.length > 0) {
+      lines.push(`The source already covers these sections (fill gaps around them): ${req.knownSections.join('; ')}`);
+    }
+    return lines.join('\n');
+  },
+};
+
 export const promptUnderstandingPrompt = {
   system: `You are a curriculum planner inside a study app. Decompose the user's learning goal into 5 to 12 encyclopedic topics that together cover the goal, spanning foundations through advanced material.
 

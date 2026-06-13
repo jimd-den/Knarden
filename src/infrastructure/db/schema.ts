@@ -24,7 +24,7 @@ export const sources = sqliteTable('sources', {
     .notNull()
     .references(() => goals.id),
   title: text('title').notNull(),
-  kind: text('kind', { enum: ['pasted', 'bundled', 'wikipedia'] }).notNull(),
+  kind: text('kind', { enum: ['pasted', 'bundled', 'wikipedia', 'generated'] }).notNull(),
   attribution: text('attribution').notNull(),
   /** Stores the canonical Wikipedia page URL for CC BY-SA compliance. Null for non-Wikipedia sources. */
   wikipediaUrl: text('wikipedia_url'),
@@ -128,6 +128,39 @@ export const syllabusTopics = sqliteTable('syllabus_topics', {
   ord: integer('ord').notNull(),
   role: text('role', { enum: ['prerequisite', 'core', 'optional', 'reference'] }).notNull(),
   wikipediaTitle: text('wikipedia_title').notNull(),
+  /** Canonical Wikipedia URL — preserved for attribution. Nullable for legacy rows. */
+  wikipediaUrl: text('wikipedia_url'),
+  /** JSON array of goal-ranked relevant section headings. */
+  relevantSections: text('relevant_sections'),
+  whyHelpful: text('why_helpful'),
+  limitations: text('limitations'),
+  /** JSON array of recommended next page titles. */
+  recommendedNext: text('recommended_next'),
+  coverageStatus: text('coverage_status', { enum: ['sufficient', 'thin', 'missing'] }),
+  reportId: text('report_id'),
   sourceId: text('source_id').references(() => sources.id),
   miniGoalId: text('mini_goal_id').references(() => miniGoals.id),
+});
+
+export const topicReports = sqliteTable('topic_reports', {
+  id: text('id').primaryKey(),
+  topicId: text('topic_id')
+    .notNull()
+    .references(() => syllabusTopics.id),
+  goalId: text('goal_id')
+    .notNull()
+    .references(() => goals.id),
+  overview: text('overview').notNull(),
+  /** JSON array of strings. */
+  keyConcepts: text('key_concepts').notNull(),
+  practicalRelevance: text('practical_relevance').notNull(),
+  limitations: text('limitations').notNull(),
+  /** JSON array of strings. */
+  followUpReadings: text('follow_up_readings').notNull(),
+  /** JSON array of strings. */
+  openQuestions: text('open_questions').notNull(),
+  /** Always 1 — these are AI-generated supplemental artifacts. */
+  isAiGenerated: integer('is_ai_generated', { mode: 'boolean' }).notNull(),
+  model: text('model'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });

@@ -7,6 +7,7 @@ import {
   reframeSchema,
   promptUnderstandingSchema,
   syllabusResearchSchema,
+  topicReportSchema,
 } from '../prompts/schemas';
 import {
   goalPlannerPrompt,
@@ -15,6 +16,7 @@ import {
   recallEvaluatorPrompt,
   promptUnderstandingPrompt,
   syllabusResearchPrompt,
+  topicReportPrompt,
 } from '../prompts/templates';
 import { defaultModels, makeOpenRouterClient } from './client';
 
@@ -160,6 +162,20 @@ export function makeOpenRouterAiPorts(
             miniGoalId: cleanId(q.miniGoalId),
           })),
         };
+      },
+    },
+    syllabusReport: {
+      async generateReport(req) {
+        const system = settings
+          ? await settings.getCustomPrompt('syllabusReport', topicReportPrompt.system)
+          : topicReportPrompt.system;
+
+        return client.completeJson({
+          model: getModel(defaultModels.syllabusResearch),
+          system,
+          user: topicReportPrompt.user(req),
+          schema: topicReportSchema,
+        });
       },
     },
   };

@@ -21,12 +21,15 @@ import { useServices } from '@/composition/ServicesProvider';
 import type { Goal } from '@/domain/entities/goal';
 import type { MiniGoal } from '@/domain/entities/mini-goal';
 import type { SyllabusTopic } from '@/domain/entities/syllabus-topic';
+import type { TopicReport } from '@/domain/entities/topic-report';
 import type { GoalId, MiniGoalId } from '@/domain/values/ids';
+import { coverageNeedsReport } from '@/domain/values/coverage-status';
 import { AppText } from '@/presentation/components/AppText';
 import { PrimaryButton } from '@/presentation/components/PrimaryButton';
 import { Screen } from '@/presentation/components/Screen';
 import { ScreenHeader } from '@/presentation/components/ScreenHeader';
 import { SyllabusResearchFlow } from '@/presentation/components/SyllabusResearchFlow';
+import { TopicReportSheet } from '@/presentation/components/TopicReportSheet';
 import { useTheme } from '@/presentation/theme/ThemeProvider';
 
 export default function MiniGoalScreen() {
@@ -40,6 +43,11 @@ export default function MiniGoalScreen() {
   const [topics, setTopics] = useState<SyllabusTopic[]>([]);
   const [researchOpen, setResearchOpen] = useState(false);
   const [openingTopicId, setOpeningTopicId] = useState<string | null>(null);
+
+  const [reportOpen, setReportOpen] = useState(false);
+  const [report, setReport] = useState<TopicReport | null>(null);
+  const [reportTopicTitle, setReportTopicTitle] = useState('');
+  const [reportBusyTopicId, setReportBusyTopicId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const gId = goalId as GoalId;
@@ -65,12 +73,46 @@ export default function MiniGoalScreen() {
     if (openingTopicId) return;
     setOpeningTopicId(topic.id);
     try {
-      const source = await services.openSyllabusTopic({ topic });
+      // Generated-only chapters read from their AI report; generate on first open.
+      let t = topic;
+      if (t.wikipediaTitle.trim() === '' && !t.reportId) {
+        const generated = await services.generateTopicReport({ topic: t });
+        t = { ...t, reportId: generated.id };
+      }
+      const source = await services.openSyllabusTopic({ topic: t });
       router.push(`/passage/${source.id}`);
     } catch (e) {
       Alert.alert('Could not open this topic', e instanceof Error ? e.message : String(e));
     } finally {
       setOpeningTopicId(null);
+    }
+  };
+
+  const generateReport = async (topic: SyllabusTopic) => {
+    if (reportBusyTopicId) return;
+    setReportBusyTopicId(topic.id);
+    try {
+      const generated = await services.generateTopicReport({ topic });
+      setReport(generated);
+      setReportTopicTitle(topic.title);
+      setReportOpen(true);
+      await load();
+    } catch (e) {
+      Alert.alert('Could not generate report', e instanceof Error ? e.message : String(e));
+    } finally {
+      setReportBusyTopicId(null);
+    }
+  };
+
+  const viewReport = async (topic: SyllabusTopic) => {
+    if (!topic.reportId) return;
+    try {
+      const existing = await services.repos.topicReportRepo.getById(topic.reportId);
+      setReport(existing);
+      setReportTopicTitle(topic.title);
+      setReportOpen(true);
+    } catch (e) {
+      Alert.alert('Could not open report', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -113,6 +155,7 @@ export default function MiniGoalScreen() {
             <View style={{ gap: theme.spacing.sm }}>
               {topics.map((topic) => {
                 const isOpening = openingTopicId === topic.id;
+                const isGenerated = topic.wikipediaTitle.trim() === '';
                 return (
                   <Pressable
                     key={topic.id}
@@ -147,9 +190,61 @@ export default function MiniGoalScreen() {
                     </View>
                     <View style={{ flex: 1, gap: 2 }}>
                       <AppText role="title" style={{ fontSize: 16 }}>{topic.title}</AppText>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 2 }}>
+                        {isGenerated ? (
+                          <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.accent + '20' }}>
+                            <AppText role="utility" color="accent" style={{ fontSize: 10 }}>
+                              {topic.reportId || topic.sourceId ? 'AI chapter' : 'AI chapter · tap to generate'}
+                            </AppText>
+                          </View>
+                        ) : (
+                          <>
+                            {topic.reportId && (
+                              <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.accent + '20' }}>
+                                <AppText role="utility" color="accent" style={{ fontSize: 10 }}>
+                                  AI-supplemented
+                                </AppText>
+                              </View>
+                            )}
+                            {topic.coverageStatus !== 'sufficient' && (
+                              <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.bg }}>
+                                <AppText role="utility" color="textSecondary" style={{ fontSize: 10 }}>
+                                  {topic.coverageStatus} coverage
+                                </AppText>
+                              </View>
+                            )}
+                          </>
+                        )}
+                      </View>
                       <AppText role="body" color="textSecondary" style={{ fontSize: 13, lineHeight: 18 }}>
-                        {topic.description}
+                        {topic.whyHelpful || topic.description}
                       </AppText>
+                      {topic.relevantSections.length > 0 && (
+                        <AppText role="utility" color="textSecondary" style={{ fontSize: 11, lineHeight: 15 }}>
+                          Sections: {topic.relevantSections.join(', ')}
+                        </AppText>
+                      )}
+                      {!isGenerated && (
+                        <View style={{ flexDirection: 'row', gap: theme.spacing.md, marginTop: 4 }}>
+                          {topic.reportId ? (
+                            <Pressable accessibilityRole="button" onPress={() => viewReport(topic)}>
+                              <AppText role="utility" color="accent" style={{ fontSize: 12 }}>
+                                View report
+                              </AppText>
+                            </Pressable>
+                          ) : coverageNeedsReport(topic.coverageStatus) ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              disabled={reportBusyTopicId !== null}
+                              onPress={() => generateReport(topic)}
+                            >
+                              <AppText role="utility" color="accent" style={{ fontSize: 12 }}>
+                                {reportBusyTopicId === topic.id ? 'Generating…' : 'Generate report'}
+                              </AppText>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      )}
                     </View>
                     {isOpening && <ActivityIndicator size="small" color={theme.colors.accent} />}
                   </Pressable>
@@ -199,6 +294,13 @@ export default function MiniGoalScreen() {
             miniGoalId: miniGoal.id as MiniGoalId,
           })
         }
+      />
+
+      <TopicReportSheet
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+        topicTitle={reportTopicTitle}
+        report={report}
       />
     </Screen>
   );

@@ -1,5 +1,6 @@
 import type { GoalDecompositionRequest, PromptUnderstandingPort } from '../ports/ai';
 import type { MediaWikiPage, MediaWikiPort } from '../../domain/ports/mediawiki';
+import { selectAnchorArticle } from '../../domain/services/anchor-selection';
 
 /**
  * Literate Documentation:
@@ -16,6 +17,22 @@ import type { MediaWikiPage, MediaWikiPort } from '../../domain/ports/mediawiki'
 export interface ResolvedSeedPage {
   page: MediaWikiPage;
   miniGoalId: string | null;
+  /** Near-miss candidates that lost the anchor slot, with reasons. */
+  rejectedCandidates?: { title: string; reason: string }[];
+}
+
+/**
+ * Builds the lowercased goal-context terms the anchor selector uses to favour
+ * goal-relevant pages over historically/topically adjacent ones.
+ */
+function buildContextTerms(request: GoalDecompositionRequest): string[] {
+  return [
+    ...request.prompt.split(/[^a-zA-Z0-9]+/),
+    ...(request.outcomeStatement ?? '').split(/[^a-zA-Z0-9]+/),
+    ...(request.miniGoals ?? []).flatMap((m) => m.title.split(/[^a-zA-Z0-9]+/)),
+  ]
+    .map((w) => w.toLowerCase())
+    .filter((w) => w.length > 3);
 }
 
 function logTelemetry(funcName: string, args: Record<string, any>, result?: any, error?: any) {
@@ -42,20 +59,40 @@ export function makeWikipediaResolutionService(deps: {
 
       try {
         const topics = await deps.promptUnderstanding.understandPrompt(request);
+        const contextTerms = buildContextTerms(request);
 
         const seedPagesMap = new Map<number, ResolvedSeedPage>();
 
         for (const topic of topics) {
           const results = await deps.mediawiki.search(topic.title);
-          const topMatch = results[0];
-          if (!topMatch) continue;
-          const existing = seedPagesMap.get(topMatch.pageid);
+          if (results.length === 0) continue;
+
+          // Re-rank by learner-goal usefulness instead of trusting results[0]:
+          // the top search hit is often an off-target (history/list/
+          // disambiguation) page. The anchor selector penalises those and
+          // picks the page that best serves the goal.
+          const selection = selectAnchorArticle({
+            topicTitle: topic.title,
+            candidates: results.map((r) => ({ title: r.title, pageid: r.pageid })),
+            contextTerms,
+          });
+          const anchor = selection.anchor;
+          if (!anchor) continue;
+
+          const anchorPage = results.find((r) => r.pageid === anchor.pageid) ?? results[0];
+          if (!anchorPage) continue;
+
+          const existing = seedPagesMap.get(anchorPage.pageid);
           // When two topics resolve to the same page, keep the mini-goal
           // provenance — it is the more specific signal.
           if (!existing || (!existing.miniGoalId && topic.miniGoalId)) {
-            seedPagesMap.set(topMatch.pageid, {
-              page: topMatch,
+            seedPagesMap.set(anchorPage.pageid, {
+              page: anchorPage,
               miniGoalId: topic.miniGoalId ?? null,
+              rejectedCandidates: selection.rejected.map((r) => ({
+                title: r.title,
+                reason: r.reason,
+              })),
             });
           }
         }

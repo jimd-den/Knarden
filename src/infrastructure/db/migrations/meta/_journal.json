@@ -15,6 +15,13 @@
       "when": 1781287949476,
       "tag": "0001_nostalgic_hammerhead",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1789000000000,
+      "tag": "0002_coverage_reports",
+      "breakpoints": true
     }
   ]
 }

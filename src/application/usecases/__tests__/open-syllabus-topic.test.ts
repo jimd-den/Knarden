@@ -23,6 +23,13 @@ function makeTopic(overrides: Partial<SyllabusTopic> = {}): SyllabusTopic {
     order: 1,
     role: 'core',
     wikipediaTitle: 'Neural network',
+    wikipediaUrl: 'https://en.wikipedia.org/wiki/Neural_network',
+    relevantSections: [],
+    whyHelpful: 'Core concept',
+    limitations: '',
+    recommendedNextTitles: [],
+    coverageStatus: 'sufficient',
+    reportId: null,
     sourceId: null,
     miniGoalId: null,
     ...overrides,
@@ -52,8 +59,11 @@ describe('openSyllabusTopic Use Case', () => {
     };
     const syllabusTopicRepo: SyllabusTopicRepo = {
       createMany: jest.fn(),
+      getById: jest.fn(),
       listByGoal: jest.fn(),
       setSourceId: jest.fn(),
+      setReportId: jest.fn(),
+      setCoverageStatus: jest.fn(),
       deleteByGoal: jest.fn(),
       deleteByMiniGoal: jest.fn(),
     };
@@ -61,7 +71,9 @@ describe('openSyllabusTopic Use Case', () => {
     const openSyllabusTopic = makeOpenSyllabusTopic({
       sourceRepo,
       syllabusTopicRepo,
+      topicReportRepo: { create: jest.fn(), getById: jest.fn(), getByTopic: jest.fn() },
       addWikipediaSource,
+      addGeneratedSource: jest.fn(),
     });
 
     const result = await openSyllabusTopic({ topic: makeTopic() });
@@ -84,8 +96,11 @@ describe('openSyllabusTopic Use Case', () => {
     };
     const syllabusTopicRepo: SyllabusTopicRepo = {
       createMany: jest.fn(),
+      getById: jest.fn(),
       listByGoal: jest.fn(),
       setSourceId: jest.fn(),
+      setReportId: jest.fn(),
+      setCoverageStatus: jest.fn(),
       deleteByGoal: jest.fn(),
       deleteByMiniGoal: jest.fn(),
     };
@@ -93,7 +108,9 @@ describe('openSyllabusTopic Use Case', () => {
     const openSyllabusTopic = makeOpenSyllabusTopic({
       sourceRepo,
       syllabusTopicRepo,
+      topicReportRepo: { create: jest.fn(), getById: jest.fn(), getByTopic: jest.fn() },
       addWikipediaSource,
+      addGeneratedSource: jest.fn(),
     });
 
     const topic = makeTopic({ sourceId: 'src-existing' as SourceId });
@@ -115,8 +132,11 @@ describe('openSyllabusTopic Use Case', () => {
     };
     const syllabusTopicRepo: SyllabusTopicRepo = {
       createMany: jest.fn(),
+      getById: jest.fn(),
       listByGoal: jest.fn(),
       setSourceId: jest.fn(),
+      setReportId: jest.fn(),
+      setCoverageStatus: jest.fn(),
       deleteByGoal: jest.fn(),
       deleteByMiniGoal: jest.fn(),
     };
@@ -124,7 +144,9 @@ describe('openSyllabusTopic Use Case', () => {
     const openSyllabusTopic = makeOpenSyllabusTopic({
       sourceRepo,
       syllabusTopicRepo,
+      topicReportRepo: { create: jest.fn(), getById: jest.fn(), getByTopic: jest.fn() },
       addWikipediaSource,
+      addGeneratedSource: jest.fn(),
     });
 
     const topic = makeTopic({ sourceId: 'src-gone' as SourceId });
@@ -133,5 +155,97 @@ describe('openSyllabusTopic Use Case', () => {
     expect(addWikipediaSource).toHaveBeenCalled();
     expect(syllabusTopicRepo.setSourceId).toHaveBeenCalledWith('st-1', 'src-reingested');
     expect(result).toBe(ingested);
+  });
+
+  it('reads a generated-only chapter from its report instead of ingesting Wikipedia', async () => {
+    const ingested = makeSource('src-generated');
+    const addWikipediaSource = jest.fn();
+    const addGeneratedSource = jest.fn().mockResolvedValue(ingested);
+    const report = {
+      id: 'rep-1',
+      topicId: 'st-1',
+      goalId,
+      overview: 'AI overview',
+      keyConcepts: [],
+      practicalRelevance: '',
+      limitations: '',
+      followUpReadings: [],
+      openQuestions: [],
+      isAiGenerated: true as const,
+      model: null,
+      createdAt: new Date(0),
+    };
+    const sourceRepo: SourceRepo = {
+      createWithContent: jest.fn(),
+      getById: jest.fn(),
+      listByGoal: jest.fn(),
+    };
+    const syllabusTopicRepo: SyllabusTopicRepo = {
+      createMany: jest.fn(),
+      getById: jest.fn(),
+      listByGoal: jest.fn(),
+      setSourceId: jest.fn(),
+      setReportId: jest.fn(),
+      setCoverageStatus: jest.fn(),
+      deleteByGoal: jest.fn(),
+      deleteByMiniGoal: jest.fn(),
+    };
+    const topicReportRepo = {
+      create: jest.fn(),
+      getById: jest.fn().mockResolvedValue(report),
+      getByTopic: jest.fn(),
+    };
+
+    const openSyllabusTopic = makeOpenSyllabusTopic({
+      sourceRepo,
+      syllabusTopicRepo,
+      topicReportRepo,
+      addWikipediaSource,
+      addGeneratedSource,
+    });
+
+    // A gap chapter: no Wikipedia anchor, but a report has been generated.
+    const topic = makeTopic({
+      wikipediaTitle: '',
+      reportId: 'rep-1' as SyllabusTopic['reportId'],
+    });
+    const result = await openSyllabusTopic({ topic });
+
+    expect(topicReportRepo.getById).toHaveBeenCalledWith('rep-1');
+    expect(addGeneratedSource).toHaveBeenCalledWith(
+      expect.objectContaining({ goalId, title: 'Neural network', report }),
+    );
+    expect(addWikipediaSource).not.toHaveBeenCalled();
+    expect(syllabusTopicRepo.setSourceId).toHaveBeenCalledWith('st-1', 'src-generated');
+    expect(result).toBe(ingested);
+  });
+
+  it('refuses to open a generated-only chapter that has no report yet', async () => {
+    const sourceRepo: SourceRepo = {
+      createWithContent: jest.fn(),
+      getById: jest.fn(),
+      listByGoal: jest.fn(),
+    };
+    const syllabusTopicRepo: SyllabusTopicRepo = {
+      createMany: jest.fn(),
+      getById: jest.fn(),
+      listByGoal: jest.fn(),
+      setSourceId: jest.fn(),
+      setReportId: jest.fn(),
+      setCoverageStatus: jest.fn(),
+      deleteByGoal: jest.fn(),
+      deleteByMiniGoal: jest.fn(),
+    };
+
+    const openSyllabusTopic = makeOpenSyllabusTopic({
+      sourceRepo,
+      syllabusTopicRepo,
+      topicReportRepo: { create: jest.fn(), getById: jest.fn(), getByTopic: jest.fn() },
+      addWikipediaSource: jest.fn(),
+      addGeneratedSource: jest.fn(),
+    });
+
+    const topic = makeTopic({ wikipediaTitle: '', reportId: null });
+    await expect(openSyllabusTopic({ topic })).rejects.toThrow(/generate its report first/i);
   });
 });

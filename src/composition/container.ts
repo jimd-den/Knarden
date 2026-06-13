@@ -3,11 +3,14 @@ import type { SettingsPort } from '../application/ports/system';
 import { makeOpenRouterAiPorts } from '../infrastructure/ai/openrouter/adapters';
 import { makeAddSource } from '../application/usecases/add-source';
 import { makeAddWikipediaSource } from '../application/usecases/add-wikipedia-source';
+import { makeAddGeneratedSource } from '../application/usecases/add-generated-source';
 import { makeAdvanceSentence } from '../application/usecases/advance-sentence';
 import { makeCaptureNote } from '../application/usecases/capture-note';
 import { makeGenerateSyllabusPipeline } from '../application/usecases/generate-syllabus-pipeline';
 import { makeOpenSyllabusTopic } from '../application/usecases/open-syllabus-topic';
 import { makeSaveSyllabus } from '../application/usecases/save-syllabus';
+import { makeGenerateTopicReport } from '../application/usecases/generate-topic-report';
+import { makeAnalyzeSyllabusCoverage } from '../application/usecases/analyze-syllabus-coverage';
 import { makeFetchModels } from '../application/usecases/fetch-models';
 import { makeGenerateQuestions } from '../application/usecases/generate-questions';
 import { makeGetGardenOverview } from '../application/usecases/get-garden-overview';
@@ -26,6 +29,7 @@ import { mockRecallEvaluator } from '../infrastructure/ai/mock/recall-evaluator.
 import { mockModelProvider } from '../infrastructure/ai/mock/model-provider.adapter';
 import { mockPromptUnderstanding } from '../infrastructure/ai/mock/prompt-understanding.adapter';
 import { mockSyllabusResearch } from '../infrastructure/ai/mock/syllabus-research.adapter';
+import { mockSyllabusReport } from '../infrastructure/ai/mock/syllabus-report.adapter';
 import { makeSyllabusResearchService } from '../application/services/syllabus-research';
 import { makeOpenRouterClient } from '../infrastructure/ai/openrouter/client';
 import { makeWikipediaResolutionService } from '../application/services/wikipedia-resolution';
@@ -42,6 +46,7 @@ import {
   makeReadingProgressRepo,
   makeSourceRepo,
   makeSyllabusTopicRepo,
+  makeTopicReportRepo,
 } from '../infrastructure/repositories/sqlite-repos';
 import { makeStatsRepo } from '../infrastructure/repositories/sqlite-stats.repo';
 import {
@@ -59,6 +64,7 @@ export const mockAiPorts: AiPorts = {
   recallEvaluator: mockRecallEvaluator,
   promptUnderstanding: mockPromptUnderstanding,
   syllabusResearch: mockSyllabusResearch,
+  syllabusReport: mockSyllabusReport,
 };
 
 /**
@@ -92,6 +98,7 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
   const masteryRepo = makeMasteryRepo(db);
   const readingProgressRepo = makeReadingProgressRepo(db);
   const syllabusTopicRepo = makeSyllabusTopicRepo(db);
+  const topicReportRepo = makeTopicReportRepo(db);
   const stats = makeStatsRepo(db);
   const clock = expoClock;
   const ids = expoIds;
@@ -104,6 +111,10 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
     ids,
     clock,
   });
+
+  // Renders a generated TopicReport into a first-class 'generated' reading so
+  // generated chapters read inline in the textbook alongside Wikipedia ones.
+  const addGeneratedSource = makeAddGeneratedSource({ sourceRepo, ids, clock });
 
   // Design Pattern: Strategy Pattern.
   // We use the Strategy Pattern here to dynamically select between the live OpenRouter client 
@@ -128,7 +139,7 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
     bundledSources,
     /** Dev-only time travel for verifying spacing and garden states. */
     devClock: { setOffsetDays: setDevClockOffsetDays, getOffsetDays: getDevClockOffsetDays },
-    repos: { goalRepo, miniGoalRepo, sourceRepo, passageRepo, noteRepo, questionRepo, syllabusTopicRepo },
+    repos: { goalRepo, miniGoalRepo, sourceRepo, passageRepo, noteRepo, questionRepo, syllabusTopicRepo, topicReportRepo },
     proposeMiniGoals: makeProposeMiniGoals({ goalPlanner: ai.goalPlanner }),
     plantGoal: makePlantGoal({ goalRepo, miniGoalRepo, ids, clock }),
     getGardenOverview: makeGetGardenOverview({
@@ -140,10 +151,13 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
     }),
     addSource: makeAddSource({ sourceRepo, ids, clock }),
     addWikipediaSource,
+    addGeneratedSource,
     openSyllabusTopic: makeOpenSyllabusTopic({
       sourceRepo,
       syllabusTopicRepo,
+      topicReportRepo,
       addWikipediaSource,
+      addGeneratedSource,
     }),
     getReadingSession: makeGetReadingSession({ sourceRepo, passageRepo, readingProgressRepo }),
     advanceSentence: makeAdvanceSentence({ readingProgressRepo, clock }),
@@ -175,6 +189,20 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
       syllabusTopicRepo,
       miniGoalRepo,
       ids,
+    }),
+    generateTopicReport: makeGenerateTopicReport({
+      syllabusReport: ai.syllabusReport,
+      topicReportRepo,
+      syllabusTopicRepo,
+      goalRepo,
+      miniGoalRepo,
+      ids,
+      clock,
+    }),
+    analyzeSyllabusCoverage: makeAnalyzeSyllabusCoverage({
+      goalRepo,
+      miniGoalRepo,
+      syllabusTopicRepo,
     }),
     wikipediaResolution: makeWikipediaResolutionService({
       promptUnderstanding: ai.promptUnderstanding,

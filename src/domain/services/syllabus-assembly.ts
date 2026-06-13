@@ -52,6 +52,8 @@
 
 import type { ScoredNode } from './scoring-pruning';
 import type { Syllabus, SyllabusNode, SyllabusSection } from '../entities/syllabus';
+import { wikipediaUrlForTitle } from '../values/wikipedia-url';
+import { analyzeCoverage } from './analyze-coverage';
 
 // ---------------------------------------------------------------------------
 // Public interface
@@ -63,11 +65,23 @@ export interface AssembleSyllabusParams {
   nodes: ScoredNode[];
   /**
    * Adjacency map: keys are page titles, values are the list of pages that
-   * key links to. Used to derive prerequisite relationships for the DAG.
+   * key links to. Used to derive prerequisite relationships for the DAG and
+   * to recommend next pages to read.
    */
   linkMap: Map<string, string[]>;
   /** The original user prompt (e.g., "Machine Learning"). */
   prompt: string;
+  /**
+   * Goal-ranked relevant section headings per anchor page title. Anchors are
+   * the only pages whose sections we fetch, so neighbour nodes are absent here
+   * and fall back to empty coverage.
+   */
+  sectionsByTitle?: Map<string, string[]>;
+  /**
+   * Lowercased terms from the goal outcome and mini-goal criteria. Drives the
+   * deterministic coverage judgement attached to each topic.
+   */
+  criteriaTerms?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -236,12 +250,20 @@ function groupIntoSections(
  *   Foundations → 'beginner', Core Concepts → 'beginner',
  *   Applications → 'intermediate', Advanced Topics → 'advanced'
  */
+/** Goal-ranked relevant sections + criteria context for one node. */
+interface NodeEnrichment {
+  relevantSections: string[];
+  recommendedNextTitles: string[];
+  criteriaTerms: string[];
+}
+
 function toSyllabusNode(
   title: string,
   node: ScoredNode,
   suggestedOrder: number,
   sectionName: SectionName,
   maxScore: number,
+  enrichment: NodeEnrichment,
 ): SyllabusNode {
   const fraction = maxScore > 0 ? node.score / maxScore : 0;
 
@@ -258,6 +280,28 @@ function toSyllabusNode(
       ? 'intermediate'
       : 'advanced';
 
+  const { relevantSections, recommendedNextTitles, criteriaTerms } = enrichment;
+
+  // Coverage is a deterministic rule, not an AI guess — it gates the
+  // "Generate report" action, so it must be predictable and explainable.
+  const coverage = analyzeCoverage({ title, relevantSections, criteriaTerms });
+
+  // Section-aware rationale: name the sections worth reading when we have them.
+  const whyHelpful =
+    relevantSections.length > 0
+      ? `Read its ${relevantSections.slice(0, 3).join(', ')} section${
+          relevantSections.length === 1 ? '' : 's'
+        } — they advance "${node.discoveredViaSeed}" toward your goal.`
+      : `Supports "${node.discoveredViaSeed}" within your goal, though no specific source sections stood out.`;
+
+  // Honest limitations note, sharpened when coverage is weak.
+  const limitations =
+    coverage.status === 'missing'
+      ? 'No source-backed sections cover this topic; generate a supplemental report to fill the gap.'
+      : coverage.status === 'thin'
+      ? 'Source coverage is light here; a supplemental report can round it out.'
+      : 'Encyclopedic overview — strong on definitions, lighter on hands-on practice.';
+
   return {
     title,
     whyBelongs: `Discovered via "${node.discoveredViaSeed}" with relevance score ${node.score}.`,
@@ -266,6 +310,12 @@ function toSyllabusNode(
     suggestedOrder,
     prerequisites: [],  // Prerequisite links are encoded by study order position.
     discoveredViaSeed: node.discoveredViaSeed,
+    wikipediaUrl: wikipediaUrlForTitle(title),
+    relevantSections,
+    whyHelpful,
+    limitations,
+    recommendedNextTitles,
+    coverageStatus: coverage.status,
   };
 }
 
@@ -287,7 +337,7 @@ function toSyllabusNode(
  * @returns A fully assembled Syllabus ready for user review and persistence.
  */
 export function assembleSyllabus(params: AssembleSyllabusParams): Syllabus {
-  const { nodes, linkMap, prompt } = params;
+  const { nodes, linkMap, prompt, sectionsByTitle, criteriaTerms = [] } = params;
 
   const timestamp = new Date().toISOString();
   console.log(
@@ -313,7 +363,24 @@ export function assembleSyllabus(params: AssembleSyllabusParams): Syllabus {
     const titles = sectionMap.get(sectionName) ?? [];
     const pages: SyllabusNode[] = titles.map((title) => {
       const node = nodeMap.get(title)!;
-      const syllabusNode = toSyllabusNode(title, node, orderCounter, sectionName, maxScore);
+      // Recommended next pages: this article's outgoing links that are also
+      // syllabus nodes (so the learner stays on the curated path), capped.
+      const recommendedNextTitles = (linkMap.get(title) ?? [])
+        .filter((t) => nodeSet.has(t) && t !== title)
+        .slice(0, 4);
+      const enrichment: NodeEnrichment = {
+        relevantSections: sectionsByTitle?.get(title) ?? [],
+        recommendedNextTitles,
+        criteriaTerms,
+      };
+      const syllabusNode = toSyllabusNode(
+        title,
+        node,
+        orderCounter,
+        sectionName,
+        maxScore,
+        enrichment,
+      );
       orderCounter++;
       return syllabusNode;
     });

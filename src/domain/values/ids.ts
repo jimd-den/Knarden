@@ -12,3 +12,4 @@ export type NoteId = Brand<string, 'NoteId'>;
 export type QuestionId = Brand<string, 'QuestionId'>;
 export type AttemptId = Brand<string, 'AttemptId'>;
 export type SyllabusTopicId = Brand<string, 'SyllabusTopicId'>;
+export type TopicReportId = Brand<string, 'TopicReportId'>;

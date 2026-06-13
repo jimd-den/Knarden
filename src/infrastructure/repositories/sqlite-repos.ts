@@ -11,7 +11,17 @@ import type { Source } from '../../domain/entities/source';
 import type { SourceSection } from '../../domain/entities/source-section';
 import type { Question } from '../../domain/entities/question';
 import type { SyllabusTopic } from '../../domain/entities/syllabus-topic';
-import type { GoalId, MiniGoalId, PassageId, QuestionId, SourceId, SyllabusTopicId } from '../../domain/values/ids';
+import type { TopicReport } from '../../domain/entities/topic-report';
+import type { CoverageStatus } from '../../domain/values/coverage-status';
+import type {
+  GoalId,
+  MiniGoalId,
+  PassageId,
+  QuestionId,
+  SourceId,
+  SyllabusTopicId,
+  TopicReportId,
+} from '../../domain/values/ids';
 import type {
   AttemptRepo,
   GoalRepo,
@@ -23,6 +33,7 @@ import type {
   ReadingProgressRepo,
   SourceRepo,
   SyllabusTopicRepo,
+  TopicReportRepo,
 } from '../../application/ports/repositories';
 import type { Db } from '../db/client';
 import * as t from '../db/schema';
@@ -299,10 +310,25 @@ export function makeSyllabusTopicRepo(db: Db): SyllabusTopicRepo {
           ord: tp.order,
           role: tp.role,
           wikipediaTitle: tp.wikipediaTitle,
+          wikipediaUrl: tp.wikipediaUrl,
+          relevantSections: JSON.stringify(tp.relevantSections),
+          whyHelpful: tp.whyHelpful,
+          limitations: tp.limitations,
+          recommendedNext: JSON.stringify(tp.recommendedNextTitles),
+          coverageStatus: tp.coverageStatus,
+          reportId: tp.reportId,
           sourceId: tp.sourceId,
           miniGoalId: tp.miniGoalId,
         }))
       );
+    },
+    async getById(id: SyllabusTopicId) {
+      const rows = await db
+        .select()
+        .from(t.syllabusTopics)
+        .where(eq(t.syllabusTopics.id, id))
+        .limit(1);
+      return rows[0] ? map.toSyllabusTopic(rows[0]) : null;
     },
     async listByGoal(goalId: GoalId) {
       const rows = await db
@@ -318,6 +344,18 @@ export function makeSyllabusTopicRepo(db: Db): SyllabusTopicRepo {
         .set({ sourceId })
         .where(eq(t.syllabusTopics.id, id));
     },
+    async setReportId(id: SyllabusTopicId, reportId: TopicReportId) {
+      await db
+        .update(t.syllabusTopics)
+        .set({ reportId })
+        .where(eq(t.syllabusTopics.id, id));
+    },
+    async setCoverageStatus(id: SyllabusTopicId, status: CoverageStatus) {
+      await db
+        .update(t.syllabusTopics)
+        .set({ coverageStatus: status })
+        .where(eq(t.syllabusTopics.id, id));
+    },
     async deleteByGoal(goalId: GoalId) {
       await db.delete(t.syllabusTopics).where(eq(t.syllabusTopics.goalId, goalId));
     },
@@ -325,6 +363,45 @@ export function makeSyllabusTopicRepo(db: Db): SyllabusTopicRepo {
       await db
         .delete(t.syllabusTopics)
         .where(eq(t.syllabusTopics.miniGoalId, miniGoalId));
+    },
+  };
+}
+
+export function makeTopicReportRepo(db: Db): TopicReportRepo {
+  const toRow = (report: TopicReport) => ({
+    id: report.id,
+    topicId: report.topicId,
+    goalId: report.goalId,
+    overview: report.overview,
+    keyConcepts: JSON.stringify(report.keyConcepts),
+    practicalRelevance: report.practicalRelevance,
+    limitations: report.limitations,
+    followUpReadings: JSON.stringify(report.followUpReadings),
+    openQuestions: JSON.stringify(report.openQuestions),
+    isAiGenerated: report.isAiGenerated,
+    model: report.model,
+    createdAt: report.createdAt,
+  });
+  return {
+    async create(report: TopicReport) {
+      await db.insert(t.topicReports).values(toRow(report));
+    },
+    async getById(id: TopicReportId) {
+      const rows = await db
+        .select()
+        .from(t.topicReports)
+        .where(eq(t.topicReports.id, id))
+        .limit(1);
+      return rows[0] ? map.toTopicReport(rows[0]) : null;
+    },
+    async getByTopic(topicId: SyllabusTopicId) {
+      const rows = await db
+        .select()
+        .from(t.topicReports)
+        .where(eq(t.topicReports.topicId, topicId))
+        .orderBy(desc(t.topicReports.createdAt))
+        .limit(1);
+      return rows[0] ? map.toTopicReport(rows[0]) : null;
     },
   };
 }
