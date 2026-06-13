@@ -119,9 +119,14 @@ export interface ResearchDeliberation {
    * Wikipedia pages confirmed as course seeds. Titles must come from the
    * observations (top match or alternate) — never invented.
    */
-  acceptedSeeds: { title: string; miniGoalId?: string | null }[];
+  acceptedSeeds: { title: string; miniGoalId?: string | null; rationale?: string }[];
   /** Refined searches to run next round. Empty means the AI is satisfied. */
   nextQueries: ResearchQuery[];
+  /**
+   * Topics the AI believes are essential for the goal but couldn't find good
+   * Wikipedia coverage for — surfaced as placeholders in the UI.
+   */
+  uncoveredTopics?: string[];
 }
 
 /**
@@ -151,6 +156,26 @@ export interface SyllabusResearchPort {
   }): Promise<ResearchDeliberation>;
 }
 
+export interface ChapterWriterRequest {
+  chapterTitle: string;
+  goalTitle: string;
+  /** Existing sentences, for context. */
+  sentences: string[];
+}
+
+export interface ChapterWriterPort {
+  /**
+   * Rewrites the chapter text to align more closely with the goal and
+   * the learner's custom prompt. Returns prose; the caller segments it.
+   */
+  rewriteChapter(req: ChapterWriterRequest & { customPrompt: string }): Promise<string>;
+  /**
+   * Writes a focused extension of the chapter. Returns prose; the caller
+   * segments and appends it.
+   */
+  extendChapter(req: ChapterWriterRequest & { extensionRequest: string }): Promise<string>;
+}
+
 export interface AiPorts {
   goalPlanner: GoalPlannerPort;
   passageTutor: PassageTutorPort;
@@ -158,6 +183,7 @@ export interface AiPorts {
   recallEvaluator: RecallEvaluatorPort;
   promptUnderstanding: PromptUnderstandingPort;
   syllabusResearch: SyllabusResearchPort;
+  chapterWriter: ChapterWriterPort;
 }
 
 export interface ModelInfo {

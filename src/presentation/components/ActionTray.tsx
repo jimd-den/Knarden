@@ -6,6 +6,7 @@ import { AppText } from './AppText';
 interface ActionTrayProps {
   onNote: () => void;
   onReframe: () => void;
+  onChapter: () => void;
   onTest: (() => void) | null;
   progressLabel: string;
 }
@@ -28,8 +29,8 @@ function Action({
   );
 }
 
-/** Quiet secondary actions under the sentence: note · reframe · test. */
-export function ActionTray({ onNote, onReframe, onTest, progressLabel }: ActionTrayProps) {
+/** Quiet secondary actions under the sentence: note · reframe · chapter · test. */
+export function ActionTray({ onNote, onReframe, onChapter, onTest, progressLabel }: ActionTrayProps) {
   const theme = useTheme();
 
   return (
@@ -44,6 +45,7 @@ export function ActionTray({ onNote, onReframe, onTest, progressLabel }: ActionT
       <View style={{ flexDirection: 'row', gap: theme.spacing.lg }}>
         <Action label="Note" onPress={onNote} />
         <Action label="Reframe" onPress={onReframe} />
+        <Action label="Chapter" onPress={onChapter} />
         {onTest ? <Action label="Test me" onPress={onTest} tone="recallState" /> : null}
       </View>
       <AppText role="utility" color="textSecondary">

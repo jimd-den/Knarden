@@ -88,7 +88,7 @@ describe('SyllabusPreview Component', () => {
 
     // Verify prompt is rendered somewhere
     const texts = instance.findAllByType('Text');
-    const textContents = texts.map((t) => t.props.children).join(' ');
+    const textContents = texts.map((t: { props: { children: unknown } }) => t.props.children).join(' ');
     
     expect(textContents).toContain('machine learning');
     expect(textContents).toContain('Linear regression');
@@ -119,16 +119,16 @@ describe('SyllabusPreview Component', () => {
     expect(buttons.length).toBeGreaterThanOrEqual(2);
 
     // Let's press Approve and Cancel
-    const approveBtn = buttons.find((b) => {
+    const approveBtn = buttons.find((b: { findByType: (t: string) => { props: { children: unknown } } }) => {
       const text = b.findByType('Text');
-      return text.props.children.toString().toLowerCase().includes('approve') ||
-             text.props.children.toString().toLowerCase().includes('save');
+      return text.props.children?.toString().toLowerCase().includes('approve') ||
+             text.props.children?.toString().toLowerCase().includes('save');
     });
 
-    const cancelBtn = buttons.find((b) => {
+    const cancelBtn = buttons.find((b: { findByType: (t: string) => { props: { children: unknown } } }) => {
       const text = b.findByType('Text');
-      return text.props.children.toString().toLowerCase().includes('cancel') ||
-             text.props.children.toString().toLowerCase().includes('close');
+      return text.props.children?.toString().toLowerCase().includes('cancel') ||
+             text.props.children?.toString().toLowerCase().includes('close');
     });
 
     expect(approveBtn).toBeDefined();

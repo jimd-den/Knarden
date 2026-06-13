@@ -68,6 +68,11 @@ export interface AssembleSyllabusParams {
   linkMap: Map<string, string[]>;
   /** The original user prompt (e.g., "Machine Learning"). */
   prompt: string;
+  /**
+   * AI-generated rationale per seed page title — "why this page belongs in the
+   * course." When present, replaces the mechanical discovery note in `whyBelongs`.
+   */
+  rationaleMap?: Map<string, string>;
 }
 
 // ---------------------------------------------------------------------------
@@ -242,6 +247,7 @@ function toSyllabusNode(
   suggestedOrder: number,
   sectionName: SectionName,
   maxScore: number,
+  rationaleMap?: Map<string, string>,
 ): SyllabusNode {
   const fraction = maxScore > 0 ? node.score / maxScore : 0;
 
@@ -260,11 +266,13 @@ function toSyllabusNode(
 
   return {
     title,
-    whyBelongs: `Discovered via "${node.discoveredViaSeed}" with relevance score ${node.score}.`,
+    whyBelongs:
+      rationaleMap?.get(title) ??
+      `Discovered via "${node.discoveredViaSeed}" with relevance score ${node.score}.`,
     role,
     difficulty,
     suggestedOrder,
-    prerequisites: [],  // Prerequisite links are encoded by study order position.
+    prerequisites: [],
     discoveredViaSeed: node.discoveredViaSeed,
   };
 }
@@ -287,7 +295,7 @@ function toSyllabusNode(
  * @returns A fully assembled Syllabus ready for user review and persistence.
  */
 export function assembleSyllabus(params: AssembleSyllabusParams): Syllabus {
-  const { nodes, linkMap, prompt } = params;
+  const { nodes, linkMap, prompt, rationaleMap } = params;
 
   const timestamp = new Date().toISOString();
   console.log(
@@ -313,7 +321,7 @@ export function assembleSyllabus(params: AssembleSyllabusParams): Syllabus {
     const titles = sectionMap.get(sectionName) ?? [];
     const pages: SyllabusNode[] = titles.map((title) => {
       const node = nodeMap.get(title)!;
-      const syllabusNode = toSyllabusNode(title, node, orderCounter, sectionName, maxScore);
+      const syllabusNode = toSyllabusNode(title, node, orderCounter, sectionName, maxScore, rationaleMap);
       orderCounter++;
       return syllabusNode;
     });

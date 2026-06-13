@@ -34,8 +34,11 @@ export interface MiniGoalRepo {
 export interface SourceRepo {
   /** Source + sections + passages persist together or not at all. */
   createWithContent(source: Source, sections: SourceSection[], passages: Passage[]): Promise<void>;
+  /** Append a new section and its passages to an existing source. */
+  appendSection(sourceId: SourceId, section: SourceSection, passages: Passage[]): Promise<void>;
   getById(id: SourceId): Promise<Source | null>;
   listByGoal(goalId: GoalId): Promise<Source[]>;
+  updateUserNotes(id: SourceId, notes: string | null): Promise<void>;
 }
 
 export interface PassageRepo {
@@ -47,6 +50,8 @@ export interface PassageRepo {
 export interface NoteRepo {
   create(note: Note): Promise<void>;
   listByPassage(passageId: PassageId): Promise<Note[]>;
+  /** All notes across every passage of the source, ordered by passage reading order. */
+  listBySource(sourceId: SourceId): Promise<Note[]>;
 }
 
 export interface QuestionRepo {

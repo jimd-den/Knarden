@@ -29,6 +29,7 @@ function fakeMediaWiki(
       catAndLinks[title] ?? { categories: [], links: [] },
     getCategoryMembers: async (cat) => categoryMembers[cat] ?? [],
     getPageText: async () => '',
+    getPageSections: async () => [],
     getPagePlainText: async () => '',
   };
 }

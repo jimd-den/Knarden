@@ -33,14 +33,21 @@ export const mockSyllabusResearch: SyllabusResearchPort = {
         reasoning: 'Starting with searches for the goal and each mini-goal.',
         acceptedSeeds: [],
         nextQueries: queries,
+        uncoveredTopics: [],
       };
     }
 
     // Later rounds: accept every successful top match, keep earlier seeds.
-    const accepted = [...(req.previous?.acceptedSeeds ?? [])];
+    const accepted: { title: string; miniGoalId?: string | null; rationale?: string }[] = [
+      ...(req.previous?.acceptedSeeds ?? []),
+    ];
     for (const obs of req.observations) {
       if (obs.topMatch && !accepted.some((s) => s.title === obs.topMatch)) {
-        accepted.push({ title: obs.topMatch, miniGoalId: obs.miniGoalId });
+        accepted.push({
+          title: obs.topMatch,
+          miniGoalId: obs.miniGoalId,
+          rationale: `Covers "${obs.query}" which is relevant to the goal.`,
+        });
       }
     }
     return {
@@ -49,6 +56,7 @@ export const mockSyllabusResearch: SyllabusResearchPort = {
       reasoning: 'Accepted the pages the searches found; coverage looks sufficient.',
       acceptedSeeds: accepted,
       nextQueries: [],
+      uncoveredTopics: [],
     };
   },
 };

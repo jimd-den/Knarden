@@ -14,5 +14,7 @@ export interface Source {
    * attribution requirements. Null for non-Wikipedia sources.
    */
   wikipediaUrl: string | null;
+  /** Learner's own chapter-level notes — free text, persisted on edit. */
+  userNotes: string | null;
   createdAt: Date;
 }

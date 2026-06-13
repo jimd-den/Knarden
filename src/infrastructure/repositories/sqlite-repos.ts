@@ -89,6 +89,7 @@ export function makeSourceRepo(db: Db): SourceRepo {
           kind: source.kind,
           attribution: source.attribution,
           wikipediaUrl: source.wikipediaUrl ?? null,
+          userNotes: source.userNotes ?? null,
           createdAt: source.createdAt,
         });
         await tx.insert(t.sourceSections).values(
@@ -110,6 +111,27 @@ export function makeSourceRepo(db: Db): SourceRepo {
         );
       });
     },
+    async appendSection(sourceId: SourceId, section: SourceSection, passages: Passage[]) {
+      await db.transaction(async (tx) => {
+        await tx.insert(t.sourceSections).values({
+          id: section.id,
+          sourceId: section.sourceId,
+          title: section.title,
+          ord: section.order,
+        });
+        if (passages.length > 0) {
+          await tx.insert(t.passages).values(
+            passages.map((p) => ({
+              id: p.id,
+              sectionId: p.sectionId,
+              sourceId: p.sourceId,
+              ord: p.order,
+              text: p.text,
+            })),
+          );
+        }
+      });
+    },
     async getById(id: SourceId) {
       const rows = await db.select().from(t.sources).where(eq(t.sources.id, id)).limit(1);
       return rows[0] ? map.toSource(rows[0]) : null;
@@ -121,6 +143,9 @@ export function makeSourceRepo(db: Db): SourceRepo {
         .where(eq(t.sources.goalId, goalId))
         .orderBy(asc(t.sources.createdAt));
       return rows.map(map.toSource);
+    },
+    async updateUserNotes(id: SourceId, notes: string | null) {
+      await db.update(t.sources).set({ userNotes: notes }).where(eq(t.sources.id, id));
     },
   };
 }
@@ -161,6 +186,16 @@ export function makeNoteRepo(db: Db): NoteRepo {
         .where(eq(t.notes.passageId, passageId))
         .orderBy(asc(t.notes.createdAt));
       return rows.map(map.toNote);
+    },
+    async listBySource(sourceId: SourceId) {
+      // Join notes through passages to filter by source, ordered by passage reading order.
+      const rows = await db
+        .select({ note: t.notes, passageOrd: t.passages.ord })
+        .from(t.notes)
+        .innerJoin(t.passages, eq(t.notes.passageId, t.passages.id))
+        .where(eq(t.passages.sourceId, sourceId))
+        .orderBy(asc(t.passages.ord), asc(t.notes.createdAt));
+      return rows.map((r) => map.toNote(r.note));
     },
   };
 }

@@ -38,6 +38,7 @@ function makeSource(id: string): Source {
     attribution: 'Wikipedia contributors — CC BY-SA 4.0',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Neural_network',
     createdAt: new Date(0),
+    userNotes: null,
   };
 }
 
@@ -49,6 +50,8 @@ describe('openSyllabusTopic Use Case', () => {
       createWithContent: jest.fn(),
       getById: jest.fn(),
       listByGoal: jest.fn(),
+      appendSection: jest.fn(),
+      updateUserNotes: jest.fn(),
     };
     const syllabusTopicRepo: SyllabusTopicRepo = {
       createMany: jest.fn(),
@@ -81,6 +84,8 @@ describe('openSyllabusTopic Use Case', () => {
       createWithContent: jest.fn(),
       getById: jest.fn().mockResolvedValue(existing),
       listByGoal: jest.fn(),
+      appendSection: jest.fn(),
+      updateUserNotes: jest.fn(),
     };
     const syllabusTopicRepo: SyllabusTopicRepo = {
       createMany: jest.fn(),
@@ -112,6 +117,8 @@ describe('openSyllabusTopic Use Case', () => {
       createWithContent: jest.fn(),
       getById: jest.fn().mockResolvedValue(null),
       listByGoal: jest.fn(),
+      appendSection: jest.fn(),
+      updateUserNotes: jest.fn(),
     };
     const syllabusTopicRepo: SyllabusTopicRepo = {
       createMany: jest.fn(),

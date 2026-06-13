@@ -657,7 +657,7 @@ function CustomPromptsSettings() {
   };
 
   const handleSave = async (key: string) => {
-    const val = prompts[key];
+    const val = prompts[key] ?? '';
     await services.settings.setCustomPrompt(key, val);
     setInitialPrompts((prev) => ({ ...prev, [key]: val }));
     setSaveStatus((prev) => ({ ...prev, [key]: 'saved' }));

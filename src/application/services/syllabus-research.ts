@@ -30,6 +30,8 @@ import type { MediaWikiPort } from '../../domain/ports/mediawiki';
 export interface ResearchSeed {
   title: string;
   miniGoalId: string | null;
+  /** One sentence explaining why this page serves the goal. */
+  rationale?: string;
 }
 
 /** One completed deliberation round, for display in the status report. */
@@ -50,6 +52,8 @@ export interface ResearchRound {
 export interface ResearchSession {
   rounds: ResearchRound[];
   seeds: ResearchSeed[];
+  /** Topics the AI flagged as essential but lacking good Wikipedia coverage. */
+  uncoveredTopics: string[];
 }
 
 /** Progress events for the living status report. */
@@ -123,7 +127,11 @@ export function makeSyllabusResearchService(deps: {
   ): ResearchSeed[] {
     return deliberation.acceptedSeeds
       .filter((s) => observedTitles.has(s.title))
-      .map((s) => ({ title: s.title, miniGoalId: s.miniGoalId ?? null }));
+      .map((s) => ({
+        title: s.title,
+        miniGoalId: s.miniGoalId ?? null,
+        rationale: s.rationale || undefined,
+      }));
   }
 
   return {
@@ -137,6 +145,7 @@ export function makeSyllabusResearchService(deps: {
       const rounds: ResearchRound[] = [];
       const observedTitles = new Set<string>();
       const acceptedByTitle = new Map<string, ResearchSeed>();
+      const uncoveredTopicSet = new Set<string>();
       let observations: ResearchObservation[] = [];
       let previous:
         | { assumptions: string[]; acceptedSeeds: ResearchSeed[] }
@@ -160,6 +169,9 @@ export function makeSyllabusResearchService(deps: {
 
         for (const seed of validateAcceptedSeeds(deliberation, observedTitles)) {
           acceptedByTitle.set(seed.title, seed);
+        }
+        for (const topic of deliberation.uncoveredTopics ?? []) {
+          uncoveredTopicSet.add(topic);
         }
 
         const roundRecord: ResearchRound = {
@@ -193,10 +205,11 @@ export function makeSyllabusResearchService(deps: {
       }
 
       const seeds = Array.from(acceptedByTitle.values());
+      const uncoveredTopics = Array.from(uncoveredTopicSet);
       console.log(
-        `[${new Date().toISOString()}] [${funcName}] DONE rounds=${rounds.length} seeds=${seeds.length}`,
+        `[${new Date().toISOString()}] [${funcName}] DONE rounds=${rounds.length} seeds=${seeds.length} uncovered=${uncoveredTopics.length}`,
       );
-      return { rounds, seeds };
+      return { rounds, seeds, uncoveredTopics };
     },
   };
 }

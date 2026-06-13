@@ -47,8 +47,10 @@ export interface GenerateSyllabusInput {
    * Pre-vetted seed pages from the interactive research flow. When provided,
    * the pipeline skips AI resolution entirely and builds the course from
    * exactly these pages — the learner has already steered and approved them.
+   * `rationale` is the AI's explanation of why the page serves the goal;
+   * it flows through to `SyllabusTopic.description`.
    */
-  seeds?: { title: string; miniGoalId: string | null }[];
+  seeds?: { title: string; miniGoalId: string | null; rationale?: string }[];
 }
 
 export function makeGenerateSyllabusPipeline(deps: {
@@ -79,8 +81,12 @@ export function makeGenerateSyllabusPipeline(deps: {
     // for each topic. Seeds carry mini-goal provenance either way, which
     // saveSyllabus later uses to link topics back to mini-goals.
     let seedMiniGoalIds: Map<string, string | null>;
+    const seedRationales = new Map<string, string>();
     if (input.seeds && input.seeds.length > 0) {
       seedMiniGoalIds = new Map(input.seeds.map((s) => [s.title, s.miniGoalId]));
+      for (const s of input.seeds) {
+        if (s.rationale) seedRationales.set(s.title, s.rationale);
+      }
     } else {
       const resolved = await resolutionService.resolveSeedPages({
         prompt: input.prompt,
@@ -159,6 +165,7 @@ export function makeGenerateSyllabusPipeline(deps: {
       nodes: scoredNodes,
       linkMap,
       prompt: input.prompt,
+      rationaleMap: seedRationales.size > 0 ? seedRationales : undefined,
     });
 
     // Seed provenance travels with the syllabus so saveSyllabus can link

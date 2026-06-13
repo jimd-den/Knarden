@@ -9,6 +9,7 @@ import type { SourceId } from '@/domain/values/ids';
 import type { ReframeMode } from '@/domain/values/reframe-mode';
 import { ActionTray } from '@/presentation/components/ActionTray';
 import { AppText } from '@/presentation/components/AppText';
+import { ChapterSheet } from '@/presentation/components/ChapterSheet';
 import { NoteSheet } from '@/presentation/components/NoteSheet';
 import { PrimaryButton } from '@/presentation/components/PrimaryButton';
 import { ReframeSheet } from '@/presentation/components/ReframeSheet';
@@ -33,7 +34,9 @@ export default function PassageScreen() {
   const [finished, setFinished] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [reframeOpen, setReframeOpen] = useState(false);
+  const [chapterOpen, setChapterOpen] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [sessionKey, setSessionKey] = useState(0);
   /** Index where the current "run" started — questions come from this run. */
   const [runStart, setRunStart] = useState(0);
 
@@ -51,7 +54,7 @@ export default function PassageScreen() {
     return () => {
       active = false;
     };
-  }, [services, sourceId]);
+  }, [services, sourceId, sessionKey]);
 
   const persistCursor = useCallback(
     (i: number) => {
@@ -157,6 +160,7 @@ export default function PassageScreen() {
       <ActionTray
         onNote={() => setNoteOpen(true)}
         onReframe={() => setReframeOpen(true)}
+        onChapter={() => setChapterOpen(true)}
         onTest={readThisRun >= TEST_AFTER_SENTENCES ? testMe : null}
         progressLabel={`${index + 1} of ${passages.length}`}
       />
@@ -184,6 +188,35 @@ export default function PassageScreen() {
         }
         onSaveNote={async (mode, body) => {
           await services.captureNote({ passageId: current.id, kind: 'reframe', body, reframeMode: mode });
+        }}
+      />
+
+      <ChapterSheet
+        visible={chapterOpen}
+        chapterTitle={session.source.title}
+        savedNotes={session.source.userNotes}
+        onClose={() => setChapterOpen(false)}
+        onSaveNotes={async (notes) => {
+          await services.updateSourceNotes(session.source.id, notes || null);
+          setSession((prev) => prev ? { ...prev, source: { ...prev.source, userNotes: notes || null } } : prev);
+        }}
+        onRewrite={async (customPrompt) => {
+          await services.rewriteChapter({
+            sourceId: session.source.id,
+            goalId: session.source.goalId,
+            goalTitle: goal.title,
+            customPrompt,
+          });
+          setSessionKey((k) => k + 1);
+        }}
+        onExtend={async (extensionRequest) => {
+          await services.extendChapter({
+            sourceId: session.source.id,
+            goalId: session.source.goalId,
+            goalTitle: goal.title,
+            extensionRequest,
+          });
+          setSessionKey((k) => k + 1);
         }}
       />
     </Screen>

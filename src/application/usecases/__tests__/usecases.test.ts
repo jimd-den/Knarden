@@ -61,6 +61,8 @@ function fakeStores() {
       getById: async (id: string) => sources.get(id) ?? null,
       listByGoal: async (goalId: GoalId) =>
         [...sources.values()].filter((s) => s.goalId === goalId),
+      appendSection: async () => {},
+      updateUserNotes: async () => {},
     },
     questionRepo: {
       createMany: async (qs: Question[]) => qs.forEach((q) => questions.set(q.id, q)),

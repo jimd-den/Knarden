@@ -65,6 +65,7 @@ export function SyllabusResearchFlow({
   const [reasoning, setReasoning] = useState('');
   const [seeds, setSeeds] = useState<ResearchSeed[]>([]);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const [uncoveredTopics, setUncoveredTopics] = useState<string[]>([]);
   const [guidance, setGuidance] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -115,6 +116,7 @@ export function SyllabusResearchFlow({
       try {
         const session = await runResearch(steeringText, handleEvent);
         setSeeds(session.seeds);
+        setUncoveredTopics(session.uncoveredTopics);
         appendLog(
           session.seeds.length > 0
             ? `Research settled on ${session.seeds.length} pages. Adjust below, then build.`
@@ -136,6 +138,7 @@ export function SyllabusResearchFlow({
     setReasoning('');
     setSeeds([]);
     setExcluded(new Set());
+    setUncoveredTopics([]);
     setGuidance('');
     setPreview(null);
     setError(null);
@@ -342,6 +345,39 @@ export function SyllabusResearchFlow({
                       </Pressable>
                     );
                   })}
+                </View>
+              </View>
+            )}
+
+            {/* Topics without Wikipedia coverage — placeholder for future AI generation */}
+            {uncoveredTopics.length > 0 && (
+              <View style={{ gap: theme.spacing.sm }}>
+                <AppText role="label" color="textSecondary">
+                  Topics not on Wikipedia
+                </AppText>
+                <AppText role="utility" color="textSecondary" style={{ fontSize: 12 }}>
+                  The AI flagged these as important but couldn't find good Wikipedia coverage. AI-generated sections for these will be available in a future update.
+                </AppText>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {uncoveredTopics.map((topic) => (
+                    <View
+                      key={topic}
+                      style={{
+                        paddingVertical: 4,
+                        paddingHorizontal: 10,
+                        borderRadius: theme.radius.md,
+                        borderWidth: 1,
+                        borderColor: theme.colors.outline,
+                        borderStyle: 'dashed',
+                        backgroundColor: theme.colors.surface,
+                        opacity: 0.7,
+                      }}
+                    >
+                      <AppText role="utility" color="textSecondary" style={{ fontSize: 12 }}>
+                        {topic}
+                      </AppText>
+                    </View>
+                  ))}
                 </View>
               </View>
             )}

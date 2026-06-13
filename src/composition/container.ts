@@ -5,9 +5,12 @@ import { makeAddSource } from '../application/usecases/add-source';
 import { makeAddWikipediaSource } from '../application/usecases/add-wikipedia-source';
 import { makeAdvanceSentence } from '../application/usecases/advance-sentence';
 import { makeCaptureNote } from '../application/usecases/capture-note';
+import { makeExtendChapter } from '../application/usecases/extend-chapter';
 import { makeGenerateSyllabusPipeline } from '../application/usecases/generate-syllabus-pipeline';
 import { makeOpenSyllabusTopic } from '../application/usecases/open-syllabus-topic';
+import { makeRewriteChapter } from '../application/usecases/rewrite-chapter';
 import { makeSaveSyllabus } from '../application/usecases/save-syllabus';
+import { makeUpdateSourceNotes } from '../application/usecases/update-source-notes';
 import { makeFetchModels } from '../application/usecases/fetch-models';
 import { makeGenerateQuestions } from '../application/usecases/generate-questions';
 import { makeGetGardenOverview } from '../application/usecases/get-garden-overview';
@@ -19,6 +22,7 @@ import { makeReframeSentence } from '../application/usecases/reframe-sentence';
 import { makeStartRecall } from '../application/usecases/start-recall';
 import { makeSubmitAnswer } from '../application/usecases/submit-answer';
 import { bundledSources } from '../infrastructure/content/bundled-sources';
+import { mockChapterWriter } from '../infrastructure/ai/mock/chapter-writer.adapter';
 import { mockGoalPlanner } from '../infrastructure/ai/mock/goal-planner.adapter';
 import { mockPassageTutor } from '../infrastructure/ai/mock/passage-tutor.adapter';
 import { mockQuestionEngine } from '../infrastructure/ai/mock/question-engine.adapter';
@@ -59,6 +63,7 @@ export const mockAiPorts: AiPorts = {
   recallEvaluator: mockRecallEvaluator,
   promptUnderstanding: mockPromptUnderstanding,
   syllabusResearch: mockSyllabusResearch,
+  chapterWriter: mockChapterWriter,
 };
 
 /**
@@ -167,6 +172,19 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
     }),
     getReviewQueue: makeGetReviewQueue({ masteryRepo, questionRepo, goalRepo, clock }),
     fetchModels,
+    updateSourceNotes: makeUpdateSourceNotes({ sourceRepo }),
+    rewriteChapter: makeRewriteChapter({
+      chapterWriter: ai.chapterWriter,
+      sourceRepo,
+      passageRepo,
+      ids,
+    }),
+    extendChapter: makeExtendChapter({
+      chapterWriter: ai.chapterWriter,
+      sourceRepo,
+      passageRepo,
+      ids,
+    }),
     generateSyllabusPipeline: makeGenerateSyllabusPipeline({
       promptUnderstanding: ai.promptUnderstanding,
       mediawiki: mediawikiClient,

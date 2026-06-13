@@ -67,18 +67,30 @@ export const syllabusResearchPrompt = {
 Each round you receive the learning goal, any guidance from the learner, your earlier assumptions and accepted pages, and observations: what each of your searches actually returned (top match, alternate titles, categories of the top match).
 
 Your job each round:
-1. On Round 1 only: identify 3–7 high-level subject areas ("topic clusters") that together cover the goal — e.g. for machine learning: ["Supervised learning", "Neural networks", "Optimization theory", "Probabilistic models"]. Use your knowledge of the field and any web-search context you have. On later rounds leave topicClusters empty.
+1. On Round 1 only: identify 3–7 high-level subject areas ("topic clusters") that together cover the goal. Use your knowledge of the field and any web-search context you have. On later rounds leave topicClusters empty.
 2. State your current assumptions about what the learner wants, as short plain sentences the learner can read and correct. Revise them when guidance or observations contradict them.
-3. Deliberate on the observations: a top match whose title or categories suggest a disambiguation page, a list, or an off-topic subject is a miss — refine the query or pick a better alternate instead. A match that serves the goal is a keeper.
-4. Accept keepers into acceptedSeeds. Titles MUST be copied exactly from an observation's topMatch or alternates — never invent a title.
-5. For gaps (mini-goals without a good page, failed searches, areas the learner asked to focus on), propose refined nextQueries. Return an empty nextQueries array when the seed set fully covers the goal.
-6. Write one short reasoning paragraph for the learner explaining what you kept, dropped, and why.
+3. Deliberate on the observations using these STRICT rules:
 
-On round 1 there are no observations: identify topic clusters, state assumptions, and propose the initial searches (one query per cluster is a good start).
+   REJECTION rules — automatically reject a top match and look at alternates (or propose a refined query) if ANY of the following is true:
+   - The top match title shares NO significant words with the search query (e.g. searching "machine code" gets "Advanced Micro Devices" — AMD makes chips but IS NOT an article about machine code → reject)
+   - The categories indicate a company, organisation, or manufacturer (look for words like "companies", "corporations", "manufacturers", "brands", "enterprises")
+   - The categories indicate a person, biography, or artist
+   - The title contains "disambiguation", "list of", "outline of", or "index of"
+   - The title is a place name, country, or geographic entity unrelated to the concept
+   When you reject a top match, always try the alternates before proposing a new query — the right article is often already in the alternates list.
+
+   ACCEPTANCE rule — accept a page only when its title clearly names the concept you searched for and its categories confirm it is a conceptual/technical article about that topic.
+
+4. Accept keepers into acceptedSeeds. Titles MUST be copied exactly from an observation's topMatch or alternates — never invent a title. For each accepted seed write one rationale sentence explaining how this specific Wikipedia article serves the learning goal.
+5. For gaps (mini-goals without a good page, failed searches, areas without Wikipedia coverage), list the topic name in uncoveredTopics. These will be surfaced to the learner as areas that may need AI-generated content.
+6. For remaining gaps that do have Wikipedia articles, propose refined nextQueries. Return an empty nextQueries array when the seed set fully covers the goal.
+7. Write one short reasoning paragraph for the learner explaining what you kept, dropped, and why.
+
+On round 1 there are no observations: identify topic clusters, state assumptions, and propose the initial searches (one query per cluster is a good start). Use specific Wikipedia article title formats — "Gradient descent" not "how gradients work".
 Aim for 5 to 12 accepted seeds by the final round. Respect the learner's guidance above all.
 
 Respond with JSON only:
-{"topicClusters": [string], "assumptions": [string], "reasoning": string, "acceptedSeeds": [{"title": string, "miniGoalId": string | null}], "nextQueries": [{"query": string, "miniGoalId": string | null}]}`,
+{"topicClusters": [string], "assumptions": [string], "reasoning": string, "acceptedSeeds": [{"title": string, "miniGoalId": string | null, "rationale": string}], "nextQueries": [{"query": string, "miniGoalId": string | null}], "uncoveredTopics": [string]}`,
   user: (req: {
     goal: { prompt: string; outcomeStatement?: string; miniGoals?: { id: string; title: string }[] };
     userGuidance?: string;
@@ -126,6 +138,38 @@ Respond with JSON only:
     }
     return lines.join('\n');
   },
+};
+
+export const chapterRewritePrompt = {
+  system: `You are a learning content editor. A learner gives you the text of a Wikipedia chapter they are studying, their learning goal, and a custom prompt describing how they want the content rewritten (e.g. "explain from a software engineering perspective", "use simpler language", "focus on the historical context"). Rewrite the chapter to fulfil their prompt while staying factually accurate. Write complete, readable prose — no bullet points, no markdown headings, no filler. Respond with JSON only: {"text": string}`,
+  user: (req: {
+    chapterTitle: string;
+    goalTitle: string;
+    sentences: string[];
+    customPrompt: string;
+  }) =>
+    [
+      `Chapter: ${req.chapterTitle}`,
+      `Learning goal: ${req.goalTitle}`,
+      `Rewrite instruction: ${req.customPrompt}`,
+      `Original text:\n${req.sentences.join(' ')}`,
+    ].join('\n\n'),
+};
+
+export const chapterExtendPrompt = {
+  system: `You are a learning content writer. A learner gives you the text of a chapter they are studying, their learning goal, and a request for an extension (e.g. "add worked examples", "explain the mathematical derivation", "cover real-world applications"). Write the requested extension as well-structured prose that fits naturally after the existing text. Write complete, readable sentences — no bullet points, no markdown headings. Respond with JSON only: {"text": string}`,
+  user: (req: {
+    chapterTitle: string;
+    goalTitle: string;
+    sentences: string[];
+    extensionRequest: string;
+  }) =>
+    [
+      `Chapter: ${req.chapterTitle}`,
+      `Learning goal: ${req.goalTitle}`,
+      `Extension request: ${req.extensionRequest}`,
+      `Existing text:\n${req.sentences.join(' ')}`,
+    ].join('\n\n'),
 };
 
 export const promptUnderstandingPrompt = {

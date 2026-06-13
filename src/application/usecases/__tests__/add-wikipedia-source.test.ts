@@ -40,6 +40,8 @@ function fakeSourceRepo() {
     getById: async (id: string) => sources.get(id) ?? null,
     listByGoal: async (goalId: GoalId) =>
       [...sources.values()].filter((s) => s.goalId === goalId),
+    appendSection: async () => {},
+    updateUserNotes: async () => {},
   };
 }
 

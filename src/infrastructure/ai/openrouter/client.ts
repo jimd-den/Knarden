@@ -11,6 +11,8 @@ export const defaultModels = {
   promptUnderstanding: 'anthropic/claude-haiku-4.5',
   // Multi-round deliberation over search results needs stronger reasoning.
   syllabusResearch: 'anthropic/claude-sonnet-4.5',
+  // Chapter rewriting and extension need good prose generation.
+  chapterWriter: 'anthropic/claude-sonnet-4.5',
   // Default web-search model used for the Round-1 grounded deliberation when
   // the user hasn't picked a research model. OpenAI's search preview natively
   // searches the web before generating, and does NOT support json_object mode.

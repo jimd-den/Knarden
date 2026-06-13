@@ -156,18 +156,49 @@ export function makeMediaWikiClient(): MediaWikiPort {
       const funcName = 'mediawiki.search';
       const args = { query };
       try {
-        const data = await apiGet({
-          action: 'query',
-          list: 'search',
-          srsearch: query,
-        });
-        const rawResults = data.query?.search || [];
-        const mapped: MediaWikiPage[] = rawResults.map((item: any) => ({
-          title: item.title || '',
-          pageid: Number(item.pageid) || 0,
-        }));
-        logTelemetry(funcName, args, mapped);
-        return mapped;
+        // Run title-biased and fulltext searches in parallel. Title matches
+        // surface the exact article for a concept name; fulltext fills gaps
+        // where the concept has no exact-title article. Limiting to namespace 0
+        // keeps out Talk, User, and other non-article pages.
+        const [titleData, fullData] = await Promise.all([
+          apiGet({
+            action: 'query',
+            list: 'search',
+            srsearch: `intitle:${query}`,
+            srnamespace: '0',
+            srlimit: '5',
+          }),
+          apiGet({
+            action: 'query',
+            list: 'search',
+            srsearch: query,
+            srnamespace: '0',
+            srlimit: '8',
+          }),
+        ]);
+
+        const toPages = (raw: any[]): MediaWikiPage[] =>
+          raw.map((item: any) => ({
+            title: item.title || '',
+            pageid: Number(item.pageid) || 0,
+          }));
+
+        const titleResults = toPages(titleData.query?.search ?? []);
+        const fullResults = toPages(fullData.query?.search ?? []);
+
+        // Merge: title-biased results first (they usually name the right article),
+        // then unique fulltext additions for coverage.
+        const seen = new Set<number>();
+        const merged: MediaWikiPage[] = [];
+        for (const r of [...titleResults, ...fullResults]) {
+          if (r.pageid && !seen.has(r.pageid)) {
+            seen.add(r.pageid);
+            merged.push(r);
+          }
+        }
+
+        logTelemetry(funcName, args, merged);
+        return merged;
       } catch (err) {
         logTelemetry(funcName, args, undefined, err);
         throw err;

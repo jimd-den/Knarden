@@ -31,6 +31,7 @@ export function makeAddSource(deps: {
       attribution: input.attribution.trim(),
       wikipediaUrl: input.wikipediaUrl ?? null,
       createdAt: deps.clock.now(),
+      userNotes: null,
     };
 
     const sections: SourceSection[] = [];

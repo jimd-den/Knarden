@@ -1,6 +1,7 @@
 import type { AiPorts } from '../../../application/ports/ai';
 import type { SettingsPort } from '../../../application/ports/system';
 import {
+  chapterWriterSchema,
   evaluationSchema,
   goalPlanSchema,
   questionsSchema,
@@ -9,6 +10,8 @@ import {
   syllabusResearchSchema,
 } from '../prompts/schemas';
 import {
+  chapterRewritePrompt,
+  chapterExtendPrompt,
   goalPlannerPrompt,
   passageTutorPrompt,
   questionEnginePrompt,
@@ -113,6 +116,28 @@ export function makeOpenRouterAiPorts(
           title: t.title,
           miniGoalId: t.miniGoalId && knownIds.has(t.miniGoalId) ? t.miniGoalId : null,
         }));
+      },
+    },
+    chapterWriter: {
+      async rewriteChapter(req) {
+        const result = await client.completeJson({
+          model: getModel(defaultModels.chapterWriter),
+          system: chapterRewritePrompt.system,
+          user: chapterRewritePrompt.user(req),
+          schema: chapterWriterSchema,
+          temperature: 0.5,
+        });
+        return result.text;
+      },
+      async extendChapter(req) {
+        const result = await client.completeJson({
+          model: getModel(defaultModels.chapterWriter),
+          system: chapterExtendPrompt.system,
+          user: chapterExtendPrompt.user(req),
+          schema: chapterWriterSchema,
+          temperature: 0.5,
+        });
+        return result.text;
       },
     },
     syllabusResearch: {

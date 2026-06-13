@@ -56,6 +56,7 @@ export const syllabusResearchSchema = z.object({
       z.object({
         title: z.string().min(1),
         miniGoalId: z.string().nullable().optional(),
+        rationale: z.string().default(''),
       }),
     )
     .default([]),
@@ -67,6 +68,11 @@ export const syllabusResearchSchema = z.object({
       }),
     )
     .default([]),
+  uncoveredTopics: z.array(z.string()).default([]),
+});
+
+export const chapterWriterSchema = z.object({
+  text: z.string().min(1),
 });
 
 export const promptUnderstandingSchema = z.object({
