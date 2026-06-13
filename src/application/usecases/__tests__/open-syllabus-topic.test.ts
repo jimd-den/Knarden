@@ -23,6 +23,13 @@ function makeTopic(overrides: Partial<SyllabusTopic> = {}): SyllabusTopic {
     order: 1,
     role: 'core',
     wikipediaTitle: 'Neural network',
+    wikipediaUrl: 'https://en.wikipedia.org/wiki/Neural_network',
+    relevantSections: [],
+    whyHelpful: 'Core concept',
+    limitations: '',
+    recommendedNextTitles: [],
+    coverageStatus: 'sufficient',
+    reportId: null,
     sourceId: null,
     miniGoalId: null,
     ...overrides,
@@ -52,8 +59,11 @@ describe('openSyllabusTopic Use Case', () => {
     };
     const syllabusTopicRepo: SyllabusTopicRepo = {
       createMany: jest.fn(),
+      getById: jest.fn(),
       listByGoal: jest.fn(),
       setSourceId: jest.fn(),
+      setReportId: jest.fn(),
+      setCoverageStatus: jest.fn(),
       deleteByGoal: jest.fn(),
       deleteByMiniGoal: jest.fn(),
     };
@@ -84,8 +94,11 @@ describe('openSyllabusTopic Use Case', () => {
     };
     const syllabusTopicRepo: SyllabusTopicRepo = {
       createMany: jest.fn(),
+      getById: jest.fn(),
       listByGoal: jest.fn(),
       setSourceId: jest.fn(),
+      setReportId: jest.fn(),
+      setCoverageStatus: jest.fn(),
       deleteByGoal: jest.fn(),
       deleteByMiniGoal: jest.fn(),
     };
@@ -115,8 +128,11 @@ describe('openSyllabusTopic Use Case', () => {
     };
     const syllabusTopicRepo: SyllabusTopicRepo = {
       createMany: jest.fn(),
+      getById: jest.fn(),
       listByGoal: jest.fn(),
       setSourceId: jest.fn(),
+      setReportId: jest.fn(),
+      setCoverageStatus: jest.fn(),
       deleteByGoal: jest.fn(),
       deleteByMiniGoal: jest.fn(),
     };

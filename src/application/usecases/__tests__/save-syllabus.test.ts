@@ -28,8 +28,11 @@ function makeMocks(miniGoals: MiniGoal[] = []) {
     createMany: jest.fn().mockImplementation(async (topics) => {
       savedTopics.push(...topics);
     }),
+    getById: jest.fn(),
     listByGoal: jest.fn(),
     setSourceId: jest.fn(),
+    setReportId: jest.fn(),
+    setCoverageStatus: jest.fn(),
     deleteByGoal: jest.fn(),
     deleteByMiniGoal: jest.fn(),
   };
@@ -99,6 +102,13 @@ describe('saveSyllabus Use Case', () => {
       order: 1,
       role: 'prerequisite',
       wikipediaTitle: 'Linear regression',
+      wikipediaUrl: 'https://en.wikipedia.org/wiki/Linear_regression',
+      relevantSections: [],
+      whyHelpful: 'Discovered via Machine learning',
+      limitations: '',
+      recommendedNextTitles: [],
+      coverageStatus: 'sufficient',
+      reportId: null,
       sourceId: null,
       miniGoalId: null,
     });
@@ -111,6 +121,13 @@ describe('saveSyllabus Use Case', () => {
       order: 2,
       role: 'core',
       wikipediaTitle: 'Machine learning',
+      wikipediaUrl: 'https://en.wikipedia.org/wiki/Machine_learning',
+      relevantSections: [],
+      whyHelpful: 'Original seed topic',
+      limitations: '',
+      recommendedNextTitles: [],
+      coverageStatus: 'sufficient',
+      reportId: null,
       sourceId: null,
       miniGoalId: null,
     });
@@ -190,6 +207,51 @@ describe('saveSyllabus Use Case', () => {
     expect(savedTopics[0]!.miniGoalId).toBe('mg-1');
     expect(savedTopics[1]!.miniGoalId).toBe('mg-2');
     expect(savedTopics[2]!.miniGoalId).toBeNull();
+  });
+
+  it('persists coverage status and rationale fields from the syllabus node', async () => {
+    const { savedTopics, syllabusTopicRepo, miniGoalRepo, ids } = makeMocks();
+
+    const syllabus: Syllabus = {
+      prompt: 'machine learning',
+      targetDomain: 'Machine learning',
+      sections: [
+        {
+          title: 'Foundations',
+          pages: [
+            {
+              title: 'Gradient descent',
+              whyBelongs: 'Discovered via "Machine learning" with relevance score 8.',
+              role: 'core',
+              difficulty: 'beginner',
+              suggestedOrder: 1,
+              prerequisites: [],
+              wikipediaUrl: 'https://en.wikipedia.org/wiki/Gradient_descent',
+              relevantSections: ['Description', 'Examples'],
+              whyHelpful: 'Read its Description, Examples sections — they advance your goal.',
+              limitations: 'Source coverage is light here; a supplemental report can round it out.',
+              recommendedNextTitles: ['Stochastic gradient descent'],
+              coverageStatus: 'thin',
+            },
+          ],
+        },
+      ],
+    };
+
+    const saveSyllabus = makeSaveSyllabus({ syllabusTopicRepo, miniGoalRepo, ids });
+    await saveSyllabus({ goalId, syllabus });
+
+    expect(savedTopics[0]).toMatchObject({
+      title: 'Gradient descent',
+      wikipediaUrl: 'https://en.wikipedia.org/wiki/Gradient_descent',
+      relevantSections: ['Description', 'Examples'],
+      whyHelpful: 'Read its Description, Examples sections — they advance your goal.',
+      limitations: 'Source coverage is light here; a supplemental report can round it out.',
+      recommendedNextTitles: ['Stochastic gradient descent'],
+      coverageStatus: 'thin',
+      // A freshly saved topic never carries a report — that is a separate artifact.
+      reportId: null,
+    });
   });
 
   it('scopes a mini-goal generation: links every topic to it and replaces only its topics', async () => {

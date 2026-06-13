@@ -18,17 +18,26 @@
  */
 
 import React from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, ScrollView, StyleSheet, Pressable } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { AppText } from './AppText';
 import { PrimaryButton } from './PrimaryButton';
-import type { Syllabus } from '../../domain/entities/syllabus';
+import type { Syllabus, SyllabusNode } from '../../domain/entities/syllabus';
+import { coverageNeedsReport } from '../../domain/values/coverage-status';
 
 interface SyllabusPreviewProps {
   syllabus: Syllabus;
   onApprove: () => void;
   onCancel: () => void;
   saving?: boolean;
+  /**
+   * When provided, a "Generate report" action is offered on topics whose
+   * coverage is thin or missing. Omit it (e.g. in a read-only preview) to hide
+   * the action entirely.
+   */
+  onGenerateReport?: (node: SyllabusNode) => void;
+  /** Title of the node currently generating a report, for the spinner state. */
+  generatingReportFor?: string | null;
 }
 
 export function SyllabusPreview({
@@ -36,6 +45,8 @@ export function SyllabusPreview({
   onApprove,
   onCancel,
   saving = false,
+  onGenerateReport,
+  generatingReportFor = null,
 }: SyllabusPreviewProps) {
   const theme = useTheme();
 
@@ -96,7 +107,7 @@ export function SyllabusPreview({
                         </AppText>
                       </View>
 
-                      {/* Role & Difficulty Tags */}
+                      {/* Role, Difficulty & Coverage Tags */}
                       <View style={styles.tagsRow}>
                         <View style={[styles.tag, { backgroundColor: theme.colors.bg }]}>
                           <AppText role="utility" color="textSecondary" style={styles.tagText}>
@@ -108,11 +119,68 @@ export function SyllabusPreview({
                             {page.difficulty}
                           </AppText>
                         </View>
+                        {/* Provenance badge: every topic is anchored to a real
+                            Wikipedia article, so it is always source-backed. */}
+                        <View style={[styles.tag, { backgroundColor: theme.colors.accent + '20' }]}>
+                          <AppText role="utility" color="accent" style={styles.tagText}>
+                            Source-backed
+                          </AppText>
+                        </View>
+                        {page.coverageStatus && page.coverageStatus !== 'sufficient' && (
+                          <View style={[styles.tag, { backgroundColor: theme.colors.bg }]}>
+                            <AppText role="utility" color="textSecondary" style={styles.tagText}>
+                              {page.coverageStatus} coverage
+                            </AppText>
+                          </View>
+                        )}
                       </View>
 
+                      {/* Why this helps */}
                       <AppText role="body" color="textSecondary" style={styles.pageDescription}>
-                        {page.whyBelongs}
+                        {page.whyHelpful ?? page.whyBelongs}
                       </AppText>
+
+                      {/* Sections to read */}
+                      {page.relevantSections && page.relevantSections.length > 0 && (
+                        <AppText role="utility" color="textSecondary" style={styles.metaLine}>
+                          Sections to read: {page.relevantSections.join(', ')}
+                        </AppText>
+                      )}
+
+                      {/* What is weak or missing */}
+                      {page.limitations ? (
+                        <AppText role="utility" color="textSecondary" style={styles.metaLine}>
+                          Weak on: {page.limitations}
+                        </AppText>
+                      ) : null}
+
+                      {/* Next links */}
+                      {page.recommendedNextTitles && page.recommendedNextTitles.length > 0 && (
+                        <AppText role="utility" color="textSecondary" style={styles.metaLine}>
+                          Read next: {page.recommendedNextTitles.join(', ')}
+                        </AppText>
+                      )}
+
+                      {/* Assistive, not mandatory: only when coverage is thin/missing */}
+                      {onGenerateReport &&
+                        page.coverageStatus &&
+                        coverageNeedsReport(page.coverageStatus) && (
+                          <Pressable
+                            accessibilityRole="button"
+                            disabled={generatingReportFor === page.title}
+                            onPress={() => onGenerateReport(page)}
+                            style={[
+                              styles.reportButton,
+                              { borderColor: theme.colors.accent },
+                            ]}
+                          >
+                            <AppText role="utility" color="accent" style={styles.tagText}>
+                              {generatingReportFor === page.title
+                                ? 'Generating report…'
+                                : 'Generate report'}
+                            </AppText>
+                          </Pressable>
+                        )}
                     </View>
                   </View>
                 ))}
@@ -227,6 +295,18 @@ const styles = StyleSheet.create({
   pageDescription: {
     fontSize: 13,
     lineHeight: 18,
+  },
+  metaLine: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  reportButton: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
   },
   footer: {
     padding: 16,

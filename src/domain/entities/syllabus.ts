@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { CoverageStatus } from '../values/coverage-status';
+
 export type CoverageRole = 'prerequisite' | 'core' | 'optional' | 'reference';
 export type SyllabusDifficulty = 'beginner' | 'intermediate' | 'advanced';
 
@@ -12,6 +14,19 @@ export interface SyllabusNode {
   prerequisites: string[];
   /** Seed page whose crawl discovered this node — provenance for mini-goal linking. */
   discoveredViaSeed?: string;
+  // ── Coverage-aware enrichment (populated during assembly) ──────────────
+  /** Canonical Wikipedia URL for this node's article. */
+  wikipediaUrl?: string;
+  /** Most relevant section headings inside the anchor article, goal-ranked. */
+  relevantSections?: string[];
+  /** Why reading this topic advances the learner's goal (section-aware). */
+  whyHelpful?: string;
+  /** Honest note on what this source is weak on or does not cover. */
+  limitations?: string;
+  /** Recommended sublinks / next pages to read after this one. */
+  recommendedNextTitles?: string[];
+  /** Deterministic judgement of how well the source covers the goal. */
+  coverageStatus?: CoverageStatus;
 }
 
 export interface SyllabusSection {
@@ -43,6 +58,12 @@ export const syllabusNodeSchema = z.object({
   suggestedOrder: z.number().int().min(1),
   prerequisites: z.array(z.string()),
   discoveredViaSeed: z.string().optional(),
+  wikipediaUrl: z.string().optional(),
+  relevantSections: z.array(z.string()).optional(),
+  whyHelpful: z.string().optional(),
+  limitations: z.string().optional(),
+  recommendedNextTitles: z.array(z.string()).optional(),
+  coverageStatus: z.enum(['sufficient', 'thin', 'missing']).optional(),
 });
 
 export const syllabusSectionSchema = z.object({

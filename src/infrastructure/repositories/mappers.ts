@@ -7,6 +7,8 @@ import type { Passage } from '../../domain/entities/passage';
 import type { ReadingProgress } from '../../domain/entities/reading-progress';
 import type { Source } from '../../domain/entities/source';
 import type { Question } from '../../domain/entities/question';
+import type { SyllabusTopic } from '../../domain/entities/syllabus-topic';
+import type { TopicReport } from '../../domain/entities/topic-report';
 import type {
   AttemptId,
   GoalId,
@@ -16,7 +18,9 @@ import type {
   SectionId,
   SourceId,
   SyllabusTopicId,
+  TopicReportId,
 } from '../../domain/values/ids';
+import type { CoverageStatus } from '../../domain/values/coverage-status';
 import type { RecallFeedback } from '../../domain/values/recall-feedback';
 import type { ReframeMode } from '../../domain/values/reframe-mode';
 import type * as schema from '../db/schema';
@@ -105,7 +109,18 @@ export const toReadingProgress = (r: Row<typeof schema.readingProgress>): Readin
   updatedAt: r.updatedAt,
 });
 
-export const toSyllabusTopic = (r: Row<typeof schema.syllabusTopics>) => ({
+/** Parses a JSON-encoded string array column, tolerating null/legacy rows. */
+const parseStringArray = (value: string | null): string[] => {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const toSyllabusTopic = (r: Row<typeof schema.syllabusTopics>): SyllabusTopic => ({
   id: r.id as SyllabusTopicId,
   goalId: r.goalId as GoalId,
   title: r.title,
@@ -113,6 +128,28 @@ export const toSyllabusTopic = (r: Row<typeof schema.syllabusTopics>) => ({
   order: r.ord,
   role: r.role,
   wikipediaTitle: r.wikipediaTitle,
+  wikipediaUrl: r.wikipediaUrl ?? `https://en.wikipedia.org/wiki/${r.wikipediaTitle.replace(/ /g, '_')}`,
+  relevantSections: parseStringArray(r.relevantSections),
+  whyHelpful: r.whyHelpful ?? r.description,
+  limitations: r.limitations ?? '',
+  recommendedNextTitles: parseStringArray(r.recommendedNext),
+  coverageStatus: (r.coverageStatus as CoverageStatus | null) ?? 'sufficient',
+  reportId: (r.reportId as TopicReport['id'] | null) ?? null,
   sourceId: (r.sourceId as SourceId | null) ?? null,
   miniGoalId: (r.miniGoalId as MiniGoal['id'] | null) ?? null,
+});
+
+export const toTopicReport = (r: Row<typeof schema.topicReports>): TopicReport => ({
+  id: r.id as TopicReportId,
+  topicId: r.topicId as SyllabusTopicId,
+  goalId: r.goalId as GoalId,
+  overview: r.overview,
+  keyConcepts: parseStringArray(r.keyConcepts),
+  practicalRelevance: r.practicalRelevance,
+  limitations: r.limitations,
+  followUpReadings: parseStringArray(r.followUpReadings),
+  openQuestions: parseStringArray(r.openQuestions),
+  isAiGenerated: true,
+  model: r.model ?? null,
+  createdAt: r.createdAt,
 });

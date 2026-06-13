@@ -24,6 +24,7 @@ import { makeWikipediaResolutionService } from '../services/wikipedia-resolution
 import { expandGraph } from '../../domain/services/graph-expansion';
 import { scoreAndPrune } from '../../domain/services/scoring-pruning';
 import { assembleSyllabus } from '../../domain/services/syllabus-assembly';
+import { rankSections } from '../../domain/services/rank-sections';
 
 export interface GenerateSyllabusInput {
   prompt: string;
@@ -96,6 +97,29 @@ export function makeGenerateSyllabusPipeline(deps: {
 
     const seedTitles = Array.from(seedMiniGoalIds.keys());
 
+    // 1b. Rank the most relevant SECTIONS inside each chosen anchor article
+    // BEFORE expanding to neighbour pages. The anchor (and its goal-ranked
+    // sections) is the spine of the topic; neighbours are secondary. We only
+    // fetch sections for the anchors themselves to keep the crawl bounded.
+    const criteriaTerms = [
+      ...(input.outcomeStatement ?? '').split(/[^a-zA-Z0-9]+/),
+      ...(input.miniGoals ?? []).flatMap((m) => m.title.split(/[^a-zA-Z0-9]+/)),
+    ]
+      .map((w) => w.toLowerCase())
+      .filter((w) => w.length > 3);
+
+    const sectionsByTitle = new Map<string, string[]>();
+    for (const title of seedTitles) {
+      try {
+        const sections = await deps.mediawiki.getPageSections(title);
+        const ranked = rankSections({ sections, contextTerms: criteriaTerms });
+        if (ranked.length > 0) sectionsByTitle.set(title, ranked);
+      } catch {
+        // Sections are an enrichment aid; a fetch failure must not abort the
+        // pipeline. The topic simply falls back to thin/missing coverage.
+      }
+    }
+
     // 2. Query outline pages.
     // Wikipedia outlines usually follow the title format "Outline of <Topic>".
     // We try to fetch the outline links for each seed topic.
@@ -154,11 +178,14 @@ export function makeGenerateSyllabusPipeline(deps: {
       maxResults: maxTopics,
     });
 
-    // 5. Assemble scored nodes into structured DAG sections.
+    // 5. Assemble scored nodes into structured DAG sections, attaching the
+    // goal-ranked anchor sections and the deterministic coverage judgement.
     const syllabus = assembleSyllabus({
       nodes: scoredNodes,
       linkMap,
       prompt: input.prompt,
+      sectionsByTitle,
+      criteriaTerms,
     });
 
     // Seed provenance travels with the syllabus so saveSyllabus can link

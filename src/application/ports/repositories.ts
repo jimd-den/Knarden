@@ -16,8 +16,11 @@ import type {
   QuestionId,
   SourceId,
   SyllabusTopicId,
+  TopicReportId,
 } from '../../domain/values/ids';
 import type { SyllabusTopic } from '../../domain/entities/syllabus-topic';
+import type { TopicReport } from '../../domain/entities/topic-report';
+import type { CoverageStatus } from '../../domain/values/coverage-status';
 
 export interface GoalRepo {
   create(goal: Goal): Promise<void>;
@@ -74,13 +77,30 @@ export interface ReadingProgressRepo {
 
 export interface SyllabusTopicRepo {
   createMany(topics: SyllabusTopic[]): Promise<void>;
+  getById(id: SyllabusTopicId): Promise<SyllabusTopic | null>;
   listByGoal(goalId: GoalId): Promise<SyllabusTopic[]>;
   /** Records the ingested source for a topic once the user starts reading it. */
   setSourceId(id: SyllabusTopicId, sourceId: SourceId): Promise<void>;
+  /** Links a generated supplemental report to its topic. */
+  setReportId(id: SyllabusTopicId, reportId: TopicReportId): Promise<void>;
+  /** Persists a recomputed coverage status (deterministic state transition). */
+  setCoverageStatus(id: SyllabusTopicId, status: CoverageStatus): Promise<void>;
   /** Clears the goal's roadmap so an approved regeneration can replace it. */
   deleteByGoal(goalId: GoalId): Promise<void>;
   /** Clears one mini-goal's topics so a scoped regeneration can replace them. */
   deleteByMiniGoal(miniGoalId: MiniGoalId): Promise<void>;
+}
+
+/**
+ * Stores AI-generated supplemental reports as artifacts SEPARATE from
+ * Wikipedia-derived source content — they live in their own table and are
+ * only ever linked to (never substituted for) a syllabus topic's source.
+ */
+export interface TopicReportRepo {
+  create(report: TopicReport): Promise<void>;
+  getById(id: TopicReportId): Promise<TopicReport | null>;
+  /** The latest report for a topic, when one exists. */
+  getByTopic(topicId: SyllabusTopicId): Promise<TopicReport | null>;
 }
 
 /** Read model: per-goal aggregates feeding deriveGardenState. */

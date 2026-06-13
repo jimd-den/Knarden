@@ -24,6 +24,7 @@ import {
   linkTopicToMiniGoal,
   type SeedOriginMap,
 } from '../../domain/services/link-topics-to-mini-goals';
+import { wikipediaUrlForTitle } from '../../domain/values/wikipedia-url';
 
 export interface SaveSyllabusInput {
   goalId: GoalId;
@@ -68,6 +69,16 @@ export function makeSaveSyllabus(deps: {
           order: node.suggestedOrder,
           role: node.role,
           wikipediaTitle: node.title,
+          // Coverage-aware enrichment — defaulted when the node predates it so
+          // older preview payloads still persist cleanly.
+          wikipediaUrl: node.wikipediaUrl ?? wikipediaUrlForTitle(node.title),
+          relevantSections: node.relevantSections ?? [],
+          whyHelpful: node.whyHelpful ?? node.whyBelongs,
+          limitations: node.limitations ?? '',
+          recommendedNextTitles: node.recommendedNextTitles ?? [],
+          coverageStatus: node.coverageStatus ?? 'sufficient',
+          // A freshly saved topic never has a report yet; the learner opts in.
+          reportId: null,
           sourceId: null,
           miniGoalId:
             input.miniGoalId ??

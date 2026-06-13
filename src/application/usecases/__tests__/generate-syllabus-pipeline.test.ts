@@ -176,6 +176,73 @@ describe('GenerateSyllabusPipeline Use Case', () => {
     });
   });
 
+  it('chooses the anchor article (via search) before any BFS expansion of its links', async () => {
+    // Record the order of MediaWiki calls so we can prove sequencing.
+    const callLog: { method: string; arg: string }[] = [];
+
+    const mockPromptUnderstanding: PromptUnderstandingPort = {
+      understandPrompt: jest.fn().mockResolvedValue([
+        { title: 'Machine learning', miniGoalId: null },
+      ]),
+    };
+
+    const mockMediaWiki: MediaWikiPort = {
+      search: jest.fn().mockImplementation(async (query: string) => {
+        callLog.push({ method: 'search', arg: query });
+        if (query === 'Machine learning') {
+          return [
+            { title: 'History of machine learning', pageid: 99 }, // off-target lead
+            { title: 'Machine learning', pageid: 101 },
+          ];
+        }
+        return [];
+      }),
+      getCategoriesAndLinks: jest.fn().mockImplementation(async (title: string) => {
+        callLog.push({ method: 'getCategoriesAndLinks', arg: title });
+        if (title === 'Machine learning') {
+          return { categories: [], links: ['Supervised learning'] };
+        }
+        return { categories: [], links: [] };
+      }),
+      getCategoryMembers: jest.fn().mockResolvedValue([]),
+      getPageSections: jest.fn().mockImplementation(async (title: string) => {
+        callLog.push({ method: 'getPageSections', arg: title });
+        return [];
+      }),
+      getPageText: jest.fn().mockResolvedValue(''),
+      getPagePlainText: jest.fn().mockResolvedValue(''),
+    };
+
+    const usecase = makeGenerateSyllabusPipeline({
+      promptUnderstanding: mockPromptUnderstanding,
+      mediawiki: mockMediaWiki,
+    });
+
+    await usecase({ prompt: 'machine learning', maxDepth: 1, maxVisited: 5 });
+
+    // The anchor is resolved via search, and it is the goal-relevant page, not
+    // the off-target "History of…" lead.
+    const lastSearchIdx = callLog.map((c) => c.method).lastIndexOf('search');
+    expect(lastSearchIdx).toBeGreaterThanOrEqual(0);
+
+    // BFS expansion of the seed page's links (getCategoriesAndLinks on a real
+    // seed, not an "Outline of…" probe) must come AFTER anchor resolution.
+    const firstBfsIdx = callLog.findIndex(
+      (c) => c.method === 'getCategoriesAndLinks' && c.arg === 'Machine learning',
+    );
+    expect(firstBfsIdx).toBeGreaterThan(lastSearchIdx);
+
+    // The off-target history page was never adopted as the anchor/seed, so its
+    // links are never crawled.
+    expect(
+      callLog.some(
+        (c) =>
+          c.method === 'getCategoriesAndLinks' &&
+          c.arg === 'History of machine learning',
+      ),
+    ).toBe(false);
+  });
+
   it('handles the case where no seeds are resolved', async () => {
     const mockPromptUnderstanding: PromptUnderstandingPort = {
       understandPrompt: jest.fn().mockResolvedValue([

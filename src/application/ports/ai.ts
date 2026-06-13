@@ -151,6 +151,39 @@ export interface SyllabusResearchPort {
   }): Promise<ResearchDeliberation>;
 }
 
+/**
+ * Everything the report generator needs to produce supplemental study
+ * material scoped to one syllabus topic and the learner's goal. The adapter
+ * must never claim the output came from Wikipedia — it is AI-generated support.
+ */
+export interface TopicReportRequest {
+  topicTitle: string;
+  /** The canonical Wikipedia article the topic is anchored to, for context. */
+  wikipediaTitle: string;
+  goalTitle: string;
+  outcomeStatement?: string;
+  /** The success criterion of the mini-goal this topic supports, when known. */
+  miniGoalTitle?: string;
+  /** Why coverage was judged thin/missing — focuses the report on the gap. */
+  coverageStatus: 'thin' | 'missing';
+  /** Section headings the source already covers, so the report fills gaps. */
+  knownSections?: string[];
+}
+
+/** Structured supplemental report. Clearly AI-generated, never a source. */
+export interface TopicReportDraft {
+  overview: string;
+  keyConcepts: string[];
+  practicalRelevance: string;
+  limitations: string;
+  followUpReadings: string[];
+  openQuestions: string[];
+}
+
+export interface SyllabusReportPort {
+  generateReport(req: TopicReportRequest): Promise<TopicReportDraft>;
+}
+
 export interface AiPorts {
   goalPlanner: GoalPlannerPort;
   passageTutor: PassageTutorPort;
@@ -158,6 +191,7 @@ export interface AiPorts {
   recallEvaluator: RecallEvaluatorPort;
   promptUnderstanding: PromptUnderstandingPort;
   syllabusResearch: SyllabusResearchPort;
+  syllabusReport: SyllabusReportPort;
 }
 
 export interface ModelInfo {
