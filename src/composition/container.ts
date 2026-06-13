@@ -3,6 +3,7 @@ import type { SettingsPort } from '../application/ports/system';
 import { makeOpenRouterAiPorts } from '../infrastructure/ai/openrouter/adapters';
 import { makeAddSource } from '../application/usecases/add-source';
 import { makeAddWikipediaSource } from '../application/usecases/add-wikipedia-source';
+import { makeAddGeneratedSource } from '../application/usecases/add-generated-source';
 import { makeAdvanceSentence } from '../application/usecases/advance-sentence';
 import { makeCaptureNote } from '../application/usecases/capture-note';
 import { makeGenerateSyllabusPipeline } from '../application/usecases/generate-syllabus-pipeline';
@@ -111,6 +112,10 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
     clock,
   });
 
+  // Renders a generated TopicReport into a first-class 'generated' reading so
+  // generated chapters read inline in the textbook alongside Wikipedia ones.
+  const addGeneratedSource = makeAddGeneratedSource({ sourceRepo, ids, clock });
+
   // Design Pattern: Strategy Pattern.
   // We use the Strategy Pattern here to dynamically select between the live OpenRouter client 
   // and the mock model provider strategies at runtime based on the AdapterMode settings. 
@@ -146,10 +151,13 @@ export function buildContainer(db: Db, ai: AiPorts = mockAiPorts) {
     }),
     addSource: makeAddSource({ sourceRepo, ids, clock }),
     addWikipediaSource,
+    addGeneratedSource,
     openSyllabusTopic: makeOpenSyllabusTopic({
       sourceRepo,
       syllabusTopicRepo,
+      topicReportRepo,
       addWikipediaSource,
+      addGeneratedSource,
     }),
     getReadingSession: makeGetReadingSession({ sourceRepo, passageRepo, readingProgressRepo }),
     advanceSentence: makeAdvanceSentence({ readingProgressRepo, clock }),

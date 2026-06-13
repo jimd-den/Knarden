@@ -15,10 +15,15 @@
  * stays in the container and tests can substitute a fake.
  */
 
-import type { SourceRepo, SyllabusTopicRepo } from '../ports/repositories';
+import type {
+  SourceRepo,
+  SyllabusTopicRepo,
+  TopicReportRepo,
+} from '../ports/repositories';
 import type { Source } from '../../domain/entities/source';
 import type { SyllabusTopic } from '../../domain/entities/syllabus-topic';
 import type { AddWikipediaSourceInput } from './add-wikipedia-source';
+import type { AddGeneratedSourceInput } from './add-generated-source';
 
 export interface OpenSyllabusTopicInput {
   topic: SyllabusTopic;
@@ -27,7 +32,9 @@ export interface OpenSyllabusTopicInput {
 export function makeOpenSyllabusTopic(deps: {
   sourceRepo: SourceRepo;
   syllabusTopicRepo: SyllabusTopicRepo;
+  topicReportRepo: TopicReportRepo;
   addWikipediaSource: (input: AddWikipediaSourceInput) => Promise<Source>;
+  addGeneratedSource: (input: AddGeneratedSourceInput) => Promise<Source>;
 }) {
   return async function openSyllabusTopic(
     input: OpenSyllabusTopicInput,
@@ -45,10 +52,32 @@ export function makeOpenSyllabusTopic(deps: {
       if (existing) return existing;
     }
 
-    const source = await deps.addWikipediaSource({
-      goalId: topic.goalId,
-      title: topic.wikipediaTitle,
-    });
+    // A generated-only chapter (no Wikipedia anchor) reads from its AI report,
+    // ingested as a 'generated' source so it sits inline in the textbook. The
+    // report must already exist — the caller generates it first.
+    const isGeneratedOnly = topic.wikipediaTitle.trim() === '';
+    let source: Source;
+    if (isGeneratedOnly) {
+      if (!topic.reportId) {
+        throw new Error(
+          `Topic "${topic.title}" has no Wikipedia source yet — generate its report first.`,
+        );
+      }
+      const report = await deps.topicReportRepo.getById(topic.reportId);
+      if (!report) {
+        throw new Error(`Report for topic "${topic.title}" could not be found.`);
+      }
+      source = await deps.addGeneratedSource({
+        goalId: topic.goalId,
+        title: topic.title,
+        report,
+      });
+    } else {
+      source = await deps.addWikipediaSource({
+        goalId: topic.goalId,
+        title: topic.wikipediaTitle,
+      });
+    }
 
     await deps.syllabusTopicRepo.setSourceId(topic.id, source.id);
 

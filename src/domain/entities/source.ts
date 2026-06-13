@@ -1,6 +1,6 @@
 import type { GoalId, SourceId } from '../values/ids';
 
-export type SourceKind = 'pasted' | 'bundled' | 'wikipedia';
+export type SourceKind = 'pasted' | 'bundled' | 'wikipedia' | 'generated';
 
 export interface Source {
   id: SourceId;

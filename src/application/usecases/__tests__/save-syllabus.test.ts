@@ -254,6 +254,70 @@ describe('saveSyllabus Use Case', () => {
     });
   });
 
+  it('adds a generated-only gap chapter for a mini-goal no source-backed topic covers', async () => {
+    const miniGoals: MiniGoal[] = [
+      {
+        id: 'mg-1' as MiniGoalId,
+        goalId,
+        title: 'Understand neural networks',
+        successCriterion: 'Can explain backpropagation',
+        order: 1,
+        status: 'approved',
+      },
+      {
+        id: 'mg-2' as MiniGoalId,
+        goalId,
+        title: 'Deploy a model to production',
+        successCriterion: 'Can serve a model behind an API',
+        order: 2,
+        status: 'approved',
+      },
+    ];
+    const { savedTopics, syllabusTopicRepo, miniGoalRepo, ids } = makeMocks(miniGoals);
+
+    // The generated syllabus only covers mg-1 (neural networks); nothing serves
+    // mg-2 (deployment) — Wikipedia's crawl missed it.
+    const syllabus: Syllabus = {
+      prompt: 'machine learning',
+      targetDomain: 'Machine learning',
+      seedOrigins: [{ seedTitle: 'Artificial neural network', miniGoalId: 'mg-1' }],
+      sections: [
+        {
+          title: 'Foundations',
+          pages: [
+            {
+              title: 'Backpropagation',
+              whyBelongs: 'Discovered via "Artificial neural network"',
+              role: 'core',
+              difficulty: 'beginner',
+              suggestedOrder: 1,
+              prerequisites: [],
+              discoveredViaSeed: 'Artificial neural network',
+            },
+          ],
+        },
+      ],
+    };
+
+    const saveSyllabus = makeSaveSyllabus({ syllabusTopicRepo, miniGoalRepo, ids });
+    await saveSyllabus({ goalId, syllabus });
+
+    // One source-backed chapter + one generated-only gap chapter for mg-2.
+    expect(savedTopics).toHaveLength(2);
+
+    const gap = savedTopics.find((t) => t.miniGoalId === 'mg-2')!;
+    expect(gap).toBeDefined();
+    // A gap chapter has no Wikipedia anchor and is missing coverage.
+    expect(gap.wikipediaTitle).toBe('');
+    expect(gap.coverageStatus).toBe('missing');
+    expect(gap.reportId).toBeNull();
+    expect(gap.title).toBe('Deploy a model to production');
+    // It carries a goal-tailored note on why reading it helps.
+    expect(gap.whyHelpful).toContain('Machine learning');
+    // It is ordered after the source-backed chapters.
+    expect(gap.order).toBeGreaterThan(1);
+  });
+
   it('scopes a mini-goal generation: links every topic to it and replaces only its topics', async () => {
     const { savedTopics, syllabusTopicRepo, miniGoalRepo, ids } = makeMocks();
 

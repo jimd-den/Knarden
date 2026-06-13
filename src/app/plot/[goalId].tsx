@@ -208,7 +208,15 @@ export default function PlotScreen() {
     if (openingTopicId) return;
     setOpeningTopicId(topic.id);
     try {
-      const source = await services.openSyllabusTopic({ topic });
+      // A generated-only chapter (no Wikipedia anchor) is read from its AI
+      // report. Generate it on first open, then read it inline like any other
+      // chapter of the textbook.
+      let t = topic;
+      if (t.wikipediaTitle.trim() === '' && !t.reportId) {
+        const generated = await services.generateTopicReport({ topic: t });
+        t = { ...t, reportId: generated.id };
+      }
+      const source = await services.openSyllabusTopic({ topic: t });
       router.push(`/passage/${source.id}`);
     } catch (e) {
       Alert.alert(
@@ -326,6 +334,9 @@ export default function PlotScreen() {
                   ? miniGoals.find((mg) => mg.id === topic.miniGoalId)
                   : undefined;
                 const isOpening = openingTopicId === topic.id;
+                // A generated-only chapter has no Wikipedia anchor; it is read
+                // from its AI report, generated on first open.
+                const isGenerated = topic.wikipediaTitle.trim() === '';
                 return (
                   <Pressable
                     key={topic.id}
@@ -380,19 +391,29 @@ export default function PlotScreen() {
                             </AppText>
                           </View>
                         )}
-                        {topic.reportId && (
+                        {isGenerated ? (
                           <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.accent + '20' }}>
                             <AppText role="utility" color="accent" style={{ fontSize: 10 }}>
-                              AI-supplemented
+                              {topic.reportId || topic.sourceId ? 'AI chapter' : 'AI chapter · tap to generate'}
                             </AppText>
                           </View>
-                        )}
-                        {topic.coverageStatus !== 'sufficient' && (
-                          <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.bg }}>
-                            <AppText role="utility" color="textSecondary" style={{ fontSize: 10 }}>
-                              {topic.coverageStatus} coverage
-                            </AppText>
-                          </View>
+                        ) : (
+                          <>
+                            {topic.reportId && (
+                              <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.accent + '20' }}>
+                                <AppText role="utility" color="accent" style={{ fontSize: 10 }}>
+                                  AI-supplemented
+                                </AppText>
+                              </View>
+                            )}
+                            {topic.coverageStatus !== 'sufficient' && (
+                              <View style={{ paddingVertical: 1, paddingHorizontal: 6, borderRadius: 4, backgroundColor: theme.colors.bg }}>
+                                <AppText role="utility" color="textSecondary" style={{ fontSize: 10 }}>
+                                  {topic.coverageStatus} coverage
+                                </AppText>
+                              </View>
+                            )}
+                          </>
                         )}
                       </View>
                       <AppText role="body" color="textSecondary" style={{ fontSize: 13, lineHeight: 18 }}>
@@ -408,26 +429,30 @@ export default function PlotScreen() {
                           Read next: {topic.recommendedNextTitles.join(', ')}
                         </AppText>
                       )}
-                      {/* Assistive, not mandatory: report only for thin/missing coverage. */}
-                      <View style={{ flexDirection: 'row', gap: theme.spacing.md, marginTop: 4 }}>
-                        {topic.reportId ? (
-                          <Pressable accessibilityRole="button" onPress={() => viewReport(topic)}>
-                            <AppText role="utility" color="accent" style={{ fontSize: 12 }}>
-                              View report
-                            </AppText>
-                          </Pressable>
-                        ) : coverageNeedsReport(topic.coverageStatus) ? (
-                          <Pressable
-                            accessibilityRole="button"
-                            disabled={reportBusyTopicId !== null}
-                            onPress={() => generateReport(topic)}
-                          >
-                            <AppText role="utility" color="accent" style={{ fontSize: 12 }}>
-                              {reportBusyTopicId === topic.id ? 'Generating…' : 'Generate report'}
-                            </AppText>
-                          </Pressable>
-                        ) : null}
-                      </View>
+                      {/* Source-backed chapters can be complemented with a
+                          supplemental report. Generated-only chapters are read
+                          directly (tap), so they need no separate action. */}
+                      {!isGenerated && (
+                        <View style={{ flexDirection: 'row', gap: theme.spacing.md, marginTop: 4 }}>
+                          {topic.reportId ? (
+                            <Pressable accessibilityRole="button" onPress={() => viewReport(topic)}>
+                              <AppText role="utility" color="accent" style={{ fontSize: 12 }}>
+                                View report
+                              </AppText>
+                            </Pressable>
+                          ) : coverageNeedsReport(topic.coverageStatus) ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              disabled={reportBusyTopicId !== null}
+                              onPress={() => generateReport(topic)}
+                            >
+                              <AppText role="utility" color="accent" style={{ fontSize: 12 }}>
+                                {reportBusyTopicId === topic.id ? 'Generating…' : 'Generate report'}
+                              </AppText>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      )}
                     </View>
                     {isOpening && (
                       <ActivityIndicator size="small" color={theme.colors.accent} />

@@ -25,6 +25,7 @@ import {
   type SeedOriginMap,
 } from '../../domain/services/link-topics-to-mini-goals';
 import { wikipediaUrlForTitle } from '../../domain/values/wikipedia-url';
+import { findCoverageGaps } from '../../domain/services/find-coverage-gaps';
 
 export interface SaveSyllabusInput {
   goalId: GoalId;
@@ -87,6 +88,48 @@ export function makeSaveSyllabus(deps: {
               miniGoals,
               seedOrigins,
             ),
+        });
+      }
+    }
+
+    // Living-textbook completion: at goal scope, any mini-goal that no
+    // source-backed topic covers becomes a "generate to complete" gap chapter,
+    // so the syllabus is a full curriculum (recommended + generatable) tailored
+    // to the goal rather than only the parts Wikipedia happened to cover.
+    if (!input.miniGoalId) {
+      const gaps = findCoverageGaps({
+        miniGoals: miniGoals.map((mg) => ({
+          id: mg.id,
+          title: mg.title,
+          successCriterion: mg.successCriterion,
+        })),
+        topics: topics.map((t) => ({ miniGoalId: t.miniGoalId })),
+        goalTitle: input.syllabus.targetDomain || input.syllabus.prompt,
+      });
+
+      let gapOrder = topics.reduce((max, t) => Math.max(max, t.order), 0);
+      for (const gap of gaps) {
+        gapOrder += 1;
+        topics.push({
+          id: deps.ids.newId() as SyllabusTopicId,
+          goalId: input.goalId,
+          title: gap.title,
+          description: gap.whyHelpful,
+          order: gapOrder,
+          role: 'core',
+          // No Wikipedia anchor: an empty title marks this as a generated-only
+          // chapter, read from its AI report rather than an ingested article.
+          wikipediaTitle: '',
+          wikipediaUrl: '',
+          relevantSections: [],
+          whyHelpful: gap.whyHelpful,
+          limitations:
+            'No Wikipedia article covers this directly — this chapter is generated to complete your syllabus.',
+          recommendedNextTitles: [],
+          coverageStatus: 'missing',
+          reportId: null,
+          sourceId: null,
+          miniGoalId: gap.miniGoalId as MiniGoalId,
         });
       }
     }
