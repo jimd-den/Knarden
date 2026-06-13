@@ -121,11 +121,26 @@ export function makeOpenRouterAiPorts(
           ? await settings.getCustomPrompt('syllabusResearch', syllabusResearchPrompt.system)
           : syllabusResearchPrompt.system;
 
+        // On Round 1 with web search requested, use the user's configured
+        // research model (or the default search-preview model). These models
+        // search the web before responding and do not support json_object mode,
+        // so we pass webSearch: true to skip response_format.
+        let model = getModel(defaultModels.syllabusResearch);
+        let useWebSearchMode = false;
+        if (req.useWebSearch && settings) {
+          const researchModel = await settings.getResearchModel();
+          if (researchModel) {
+            model = researchModel;
+            useWebSearchMode = true;
+          }
+        }
+
         const result = await client.completeJson({
-          model: getModel(defaultModels.syllabusResearch),
+          model,
           system,
           user: syllabusResearchPrompt.user(req),
           schema: syllabusResearchSchema,
+          webSearch: useWebSearchMode,
         });
 
         const knownIds = new Set((req.goal.miniGoals ?? []).map((m) => m.id));
@@ -133,6 +148,7 @@ export function makeOpenRouterAiPorts(
           id && knownIds.has(id) ? id : null;
 
         return {
+          topicClusters: result.topicClusters,
           assumptions: result.assumptions,
           reasoning: result.reasoning,
           acceptedSeeds: result.acceptedSeeds.map((s) => ({

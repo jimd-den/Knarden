@@ -28,6 +28,8 @@ const mockServices = {
     setOpenRouterKey: jest.fn(async () => {}),
     getModel: jest.fn(async () => 'default'),
     setModel: jest.fn(async () => {}),
+    getResearchModel: jest.fn(async () => ''),
+    setResearchModel: jest.fn(async () => {}),
     getCustomPrompt: mockGetCustomPrompt,
     setCustomPrompt: mockSetCustomPrompt,
     getDefaultPrompt: jest.fn((key: string) => `Default prompt for ${key}`),

@@ -78,9 +78,11 @@ function TutorSettings() {
   const [saved, setSaved] = useState(false);
 
   const [selectedModel, setSelectedModel] = useState<string>('default');
+  const [selectedResearchModel, setSelectedResearchModel] = useState<string>('');
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [researchSearchQuery, setResearchSearchQuery] = useState('');
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [fetchTrigger, setFetchTrigger] = useState(0);
 
@@ -92,6 +94,9 @@ function TutorSettings() {
 
       const model = await services.settings.getModel();
       setSelectedModel(model);
+
+      const researchModel = await services.settings.getResearchModel();
+      setSelectedResearchModel(researchModel);
     })();
   }, [services]);
 
@@ -148,6 +153,16 @@ function TutorSettings() {
   const handleSelectModel = (modelId: string) => {
     setSelectedModel(modelId);
     void applyModel(modelId);
+  };
+
+  const applyResearchModel = async (modelId: string | null) => {
+    await services.settings.setResearchModel(modelId);
+    setAiPorts(await resolveAiPorts(services.settings));
+  };
+
+  const handleSelectResearchModel = (modelId: string) => {
+    setSelectedResearchModel(modelId);
+    void applyResearchModel(modelId || null);
   };
 
   return (
@@ -362,6 +377,150 @@ function TutorSettings() {
               })()}
             </View>
           )}
+
+          {/* Research model — used for web-grounded syllabus planning */}
+          <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.lg }}>
+            <AppText role="label" color="textSecondary">
+              Web Research Model
+            </AppText>
+            <AppText role="utility" color="textSecondary">
+              Used on the first round of syllabus research to ground topic clusters in live web knowledge. Requires a web-search-capable model (e.g. openai/gpt-4o-search-preview, perplexity/sonar-pro, or any model with an :online suffix). Leave blank to skip web grounding.
+            </AppText>
+
+            <AppTextInput
+              placeholder="Search web search models..."
+              value={researchSearchQuery}
+              onChangeText={setResearchSearchQuery}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            {!loadingModels && !fetchError && (
+              <View style={{ gap: theme.spacing.xs }}>
+                {(() => {
+                  const rq = researchSearchQuery.trim().toLowerCase();
+
+                  // Known web-search-capable models shown first
+                  const webSearchModels = models.filter(
+                    (m) =>
+                      m.id.includes('search') ||
+                      m.id.startsWith('perplexity/') ||
+                      m.id.endsWith(':online'),
+                  );
+                  const otherModels = models.filter((m) => !webSearchModels.includes(m));
+                  const orderedModels = [...webSearchModels, ...otherModels];
+
+                  const noneOption = { id: '', name: 'None (skip web search)', isFree: true };
+                  const filtered = orderedModels.filter(
+                    (m) =>
+                      !rq ||
+                      m.name.toLowerCase().includes(rq) ||
+                      m.id.toLowerCase().includes(rq),
+                  );
+
+                  const matchesNone =
+                    !rq ||
+                    noneOption.name.toLowerCase().includes(rq) ||
+                    noneOption.id.includes(rq);
+
+                  const list = matchesNone ? [noneOption, ...filtered] : filtered;
+
+                  // Ensure selected research model appears in list
+                  if (
+                    selectedResearchModel &&
+                    !list.some((m) => m.id === selectedResearchModel)
+                  ) {
+                    list.push({
+                      id: selectedResearchModel,
+                      name: `Custom: ${selectedResearchModel}`,
+                      isFree: false,
+                    });
+                  }
+
+                  // "Use this ID" option for typed queries
+                  const exactMatch = list.some((m) => m.id.toLowerCase() === rq);
+                  if (rq.length > 0 && !exactMatch) {
+                    list.push({
+                      id: researchSearchQuery.trim(),
+                      name: `Use model ID: ${researchSearchQuery.trim()}`,
+                      isFree: false,
+                    });
+                  }
+
+                  const displayed = list.slice(0, 15);
+
+                  return (
+                    <View style={{ gap: theme.spacing.xs }}>
+                      {displayed.map((m) => {
+                        const active = selectedResearchModel === m.id;
+                        const isWebSearch =
+                          m.id.includes('search') ||
+                          m.id.startsWith('perplexity/') ||
+                          m.id.endsWith(':online');
+                        return (
+                          <Pressable
+                            key={m.id || 'none'}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
+                            onPress={() => handleSelectResearchModel(m.id)}
+                            style={{
+                              padding: theme.spacing.sm,
+                              borderRadius: theme.radius.md,
+                              borderWidth: 1,
+                              borderColor: active ? theme.colors.accent : theme.colors.outline,
+                              backgroundColor: active ? theme.colors.accent + '12' : theme.colors.surface,
+                              flexDirection: 'row',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <View style={{ flex: 1, marginRight: theme.spacing.sm }}>
+                              <AppText role="body" color="textPrimary" style={{ fontWeight: active ? 'bold' : 'normal' }}>
+                                {m.name}
+                              </AppText>
+                              {m.id && (
+                                <AppText role="utility" color="textSecondary">
+                                  {m.id}
+                                </AppText>
+                              )}
+                            </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
+                              {isWebSearch && (
+                                <View
+                                  style={{
+                                    backgroundColor: theme.colors.accent + '1A',
+                                    borderColor: theme.colors.accent,
+                                    borderWidth: 1,
+                                    borderRadius: theme.radius.sm,
+                                    paddingHorizontal: theme.spacing.xs,
+                                    paddingVertical: 2,
+                                  }}
+                                >
+                                  <AppText role="utility" color="accent" style={{ fontSize: 10, fontWeight: 'bold' }}>
+                                    WEB
+                                  </AppText>
+                                </View>
+                              )}
+                              {active && (
+                                <AppText role="utility" color="accent" style={{ fontWeight: 'bold' }}>
+                                  ✓
+                                </AppText>
+                              )}
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                      {list.length > 15 && (
+                        <AppText role="utility" color="textSecondary" style={{ textAlign: 'center', marginTop: theme.spacing.xs }}>
+                          Keep typing to refine...
+                        </AppText>
+                      )}
+                    </View>
+                  );
+                })()}
+              </View>
+            )}
+          </View>
         </View>
       )}
     </View>

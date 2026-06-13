@@ -19,7 +19,13 @@ export const mockSyllabusResearch: SyllabusResearchPort = {
       if (req.userGuidance) {
         queries.push({ query: req.userGuidance, miniGoalId: null });
       }
+      // Build topic clusters from the goal and mini-goals (mock web grounding).
+      const clusterBase = req.goal.prompt;
+      const miniGoalClusters = (req.goal.miniGoals ?? []).map((mg) => mg.title);
+      const topicClusters = [clusterBase, ...miniGoalClusters].slice(0, 5);
+
       return {
+        topicClusters,
         assumptions: [
           `The course should center on "${req.goal.prompt}".`,
           ...(req.userGuidance ? [`You asked to focus on: ${req.userGuidance}.`] : []),
@@ -38,6 +44,7 @@ export const mockSyllabusResearch: SyllabusResearchPort = {
       }
     }
     return {
+      topicClusters: [],
       assumptions: req.previous?.assumptions ?? [],
       reasoning: 'Accepted the pages the searches found; coverage looks sufficient.',
       acceptedSeeds: accepted,

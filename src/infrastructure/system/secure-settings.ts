@@ -14,6 +14,7 @@ import {
 const KEY_OPENROUTER = 'garden.openrouter.key';
 const KEY_ADAPTER_MODE = 'garden.adapter.mode';
 const KEY_MODEL = 'garden.model.id';
+const KEY_RESEARCH_MODEL = 'garden.research.model.id';
 
 // SecureStore has no web implementation; kv-store is the web fallback
 // (acceptable: web is an incidental target in this slice).
@@ -47,6 +48,11 @@ export const secureSettings: SettingsPort = {
     return val ?? 'default';
   },
   setModel: (model) => setValue(KEY_MODEL, model),
+  async getResearchModel(): Promise<string> {
+    const val = await getValue(KEY_RESEARCH_MODEL);
+    return val ?? '';
+  },
+  setResearchModel: (model) => setValue(KEY_RESEARCH_MODEL, model),
   async getCustomPrompt(key: string, defaultValue: string): Promise<string> {
     const val = await getValue(`garden.prompt.${key}`);
     return val ?? defaultValue;
