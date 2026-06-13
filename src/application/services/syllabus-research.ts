@@ -35,6 +35,11 @@ export interface ResearchSeed {
 /** One completed deliberation round, for display in the status report. */
 export interface ResearchRound {
   round: number;
+  /**
+   * High-level subject areas identified on Round 1 when web grounding is
+   * active. Empty on later rounds.
+   */
+  topicClusters: string[];
   assumptions: string[];
   reasoning: string;
   acceptedSeeds: ResearchSeed[];
@@ -147,6 +152,10 @@ export function makeSyllabusResearchService(deps: {
           previous,
           round,
           maxRounds,
+          // Round 1 has no Wikipedia observations yet — web grounding gives the
+          // model live knowledge to produce better initial topic clusters and
+          // search queries rather than relying on training data alone.
+          useWebSearch: round === 1,
         });
 
         for (const seed of validateAcceptedSeeds(deliberation, observedTitles)) {
@@ -155,6 +164,7 @@ export function makeSyllabusResearchService(deps: {
 
         const roundRecord: ResearchRound = {
           round,
+          topicClusters: deliberation.topicClusters,
           assumptions: deliberation.assumptions,
           reasoning: deliberation.reasoning,
           acceptedSeeds: Array.from(acceptedByTitle.values()),

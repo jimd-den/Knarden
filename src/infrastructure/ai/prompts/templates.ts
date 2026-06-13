@@ -67,17 +67,18 @@ export const syllabusResearchPrompt = {
 Each round you receive the learning goal, any guidance from the learner, your earlier assumptions and accepted pages, and observations: what each of your searches actually returned (top match, alternate titles, categories of the top match).
 
 Your job each round:
-1. State your current assumptions about what the learner wants, as short plain sentences the learner can read and correct. Revise them when guidance or observations contradict them.
-2. Deliberate on the observations: a top match whose title or categories suggest a disambiguation page, a list, or an off-topic subject is a miss — refine the query or pick a better alternate instead. A match that serves the goal is a keeper.
-3. Accept keepers into acceptedSeeds. Titles MUST be copied exactly from an observation's topMatch or alternates — never invent a title.
-4. For gaps (mini-goals without a good page, failed searches, areas the learner asked to focus on), propose refined nextQueries. Return an empty nextQueries array when the seed set fully covers the goal.
-5. Write one short reasoning paragraph for the learner explaining what you kept, dropped, and why.
+1. On Round 1 only: identify 3–7 high-level subject areas ("topic clusters") that together cover the goal — e.g. for machine learning: ["Supervised learning", "Neural networks", "Optimization theory", "Probabilistic models"]. Use your knowledge of the field and any web-search context you have. On later rounds leave topicClusters empty.
+2. State your current assumptions about what the learner wants, as short plain sentences the learner can read and correct. Revise them when guidance or observations contradict them.
+3. Deliberate on the observations: a top match whose title or categories suggest a disambiguation page, a list, or an off-topic subject is a miss — refine the query or pick a better alternate instead. A match that serves the goal is a keeper.
+4. Accept keepers into acceptedSeeds. Titles MUST be copied exactly from an observation's topMatch or alternates — never invent a title.
+5. For gaps (mini-goals without a good page, failed searches, areas the learner asked to focus on), propose refined nextQueries. Return an empty nextQueries array when the seed set fully covers the goal.
+6. Write one short reasoning paragraph for the learner explaining what you kept, dropped, and why.
 
-On round 1 there are no observations: state assumptions and propose the initial searches.
+On round 1 there are no observations: identify topic clusters, state assumptions, and propose the initial searches (one query per cluster is a good start).
 Aim for 5 to 12 accepted seeds by the final round. Respect the learner's guidance above all.
 
 Respond with JSON only:
-{"assumptions": [string], "reasoning": string, "acceptedSeeds": [{"title": string, "miniGoalId": string | null}], "nextQueries": [{"query": string, "miniGoalId": string | null}]}`,
+{"topicClusters": [string], "assumptions": [string], "reasoning": string, "acceptedSeeds": [{"title": string, "miniGoalId": string | null}], "nextQueries": [{"query": string, "miniGoalId": string | null}]}`,
   user: (req: {
     goal: { prompt: string; outcomeStatement?: string; miniGoals?: { id: string; title: string }[] };
     userGuidance?: string;

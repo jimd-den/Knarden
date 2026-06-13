@@ -128,10 +128,19 @@ describe('openrouter response schemas accept recorded completions', () => {
     const parsed = syllabusResearchSchema.parse({
       acceptedSeeds: [{ title: 'Machine learning' }],
     });
+    expect(parsed.topicClusters).toEqual([]);
     expect(parsed.assumptions).toEqual([]);
     expect(parsed.reasoning).toBe('');
     expect(parsed.nextQueries).toEqual([]);
     expect(parsed.acceptedSeeds[0]!.title).toBe('Machine learning');
+  });
+
+  it('syllabus research fixture preserves topicClusters', () => {
+    const parsed = syllabusResearchSchema.parse({
+      topicClusters: ['Supervised learning', 'Neural networks'],
+      acceptedSeeds: [],
+    });
+    expect(parsed.topicClusters).toEqual(['Supervised learning', 'Neural networks']);
   });
 
   it('rejects out-of-range scores', () => {

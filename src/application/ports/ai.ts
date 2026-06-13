@@ -105,6 +105,12 @@ export interface ResearchObservation {
 
 /** One round of the AI's deliberation over the source material. */
 export interface ResearchDeliberation {
+  /**
+   * High-level subject areas the goal decomposes into (e.g. "supervised learning",
+   * "optimization theory"). Populated on Round 1 when the model has web grounding;
+   * empty on later rounds.
+   */
+  topicClusters: string[];
   /** User-visible assumptions the AI is making about the learner's intent. */
   assumptions: string[];
   /** Short user-visible explanation of this round's choices. */
@@ -136,6 +142,12 @@ export interface SyllabusResearchPort {
     };
     round: number;
     maxRounds: number;
+    /**
+     * When true the adapter should use a web-search-capable model so the AI
+     * can ground its initial topic clusters and queries in live knowledge
+     * rather than training data alone.
+     */
+    useWebSearch?: boolean;
   }): Promise<ResearchDeliberation>;
 }
 

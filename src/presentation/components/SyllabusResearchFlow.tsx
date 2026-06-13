@@ -60,6 +60,7 @@ export function SyllabusResearchFlow({
 
   const [researching, setResearching] = useState(false);
   const [statusLog, setStatusLog] = useState<string[]>([]);
+  const [topicClusters, setTopicClusters] = useState<string[]>([]);
   const [assumptions, setAssumptions] = useState<string[]>([]);
   const [reasoning, setReasoning] = useState('');
   const [seeds, setSeeds] = useState<ResearchSeed[]>([]);
@@ -95,6 +96,7 @@ export function SyllabusResearchFlow({
           );
           break;
         case 'round-complete':
+          if (event.round.topicClusters.length > 0) setTopicClusters(event.round.topicClusters);
           setAssumptions(event.round.assumptions);
           setReasoning(event.round.reasoning);
           setSeeds(event.round.acceptedSeeds);
@@ -129,6 +131,7 @@ export function SyllabusResearchFlow({
 
   const resetState = useCallback(() => {
     setStatusLog([]);
+    setTopicClusters([]);
     setAssumptions([]);
     setReasoning('');
     setSeeds([]);
@@ -257,6 +260,34 @@ export function SyllabusResearchFlow({
                 )}
               </ScrollView>
             </View>
+
+            {/* Topic clusters — high-level subject areas from web grounding */}
+            {topicClusters.length > 0 && (
+              <View style={{ gap: theme.spacing.sm }}>
+                <AppText role="label" color="textSecondary">
+                  Course areas
+                </AppText>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {topicClusters.map((cluster) => (
+                    <View
+                      key={cluster}
+                      style={{
+                        paddingVertical: 4,
+                        paddingHorizontal: 10,
+                        borderRadius: theme.radius.md,
+                        borderWidth: 1,
+                        borderColor: theme.colors.outline,
+                        backgroundColor: theme.colors.surface,
+                      }}
+                    >
+                      <AppText role="utility" color="textPrimary" style={{ fontSize: 12 }}>
+                        {cluster}
+                      </AppText>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
 
             {/* The AI's visible assumptions — what the learner can correct */}
             {assumptions.length > 0 && (

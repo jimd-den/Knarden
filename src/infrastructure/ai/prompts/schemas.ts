@@ -48,6 +48,7 @@ export const evaluationSchema = z.object({
  * empty and the loop continues.
  */
 export const syllabusResearchSchema = z.object({
+  topicClusters: z.array(z.string()).default([]),
   assumptions: z.array(z.string()).default([]),
   reasoning: z.string().default(''),
   acceptedSeeds: z

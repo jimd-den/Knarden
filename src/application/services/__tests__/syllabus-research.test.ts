@@ -37,6 +37,7 @@ describe('Syllabus Research Service', () => {
         .fn()
         // Round 1: no observations yet — propose searches.
         .mockResolvedValueOnce({
+          topicClusters: ['Supervised learning', 'Neural networks'],
           assumptions: ['Learner wants ML fundamentals'],
           reasoning: 'Starting broad.',
           acceptedSeeds: [],
@@ -47,6 +48,7 @@ describe('Syllabus Research Service', () => {
         })
         // Round 2: observations in — accept and finish.
         .mockResolvedValueOnce({
+          topicClusters: [],
           assumptions: ['Learner wants ML fundamentals'],
           reasoning: 'Both searches landed on solid articles.',
           acceptedSeeds: [
@@ -68,6 +70,8 @@ describe('Syllabus Research Service', () => {
     });
 
     expect(session.rounds).toHaveLength(2);
+    expect(session.rounds[0]!.topicClusters).toEqual(['Supervised learning', 'Neural networks']);
+    expect(session.rounds[1]!.topicClusters).toEqual([]);
     expect(session.seeds).toEqual([
       { title: 'Machine learning', miniGoalId: null },
       { title: 'Artificial neural network', miniGoalId: 'mg-1' },
@@ -84,12 +88,14 @@ describe('Syllabus Research Service', () => {
       deliberate: jest
         .fn()
         .mockResolvedValueOnce({
+          topicClusters: ['Quantum computing'],
           assumptions: [],
           reasoning: 'r1',
           acceptedSeeds: [],
           nextQueries: [{ query: 'quantum computing', miniGoalId: null }],
         })
         .mockResolvedValueOnce({
+          topicClusters: [],
           assumptions: [],
           reasoning: 'r2',
           acceptedSeeds: [
@@ -115,12 +121,14 @@ describe('Syllabus Research Service', () => {
       deliberate: jest
         .fn()
         .mockResolvedValueOnce({
+          topicClusters: ['Transformer architecture'],
           assumptions: ['a'],
           reasoning: 'r1',
           acceptedSeeds: [],
           nextQueries: [{ query: 'transformers', miniGoalId: null }],
         })
         .mockResolvedValueOnce({
+          topicClusters: [],
           assumptions: ['a'],
           reasoning: 'r2',
           acceptedSeeds: [{ title: 'Transformer (deep learning)', miniGoalId: null }],
@@ -154,6 +162,7 @@ describe('Syllabus Research Service', () => {
   it('stops at maxRounds even when the AI keeps proposing queries', async () => {
     const research: SyllabusResearchPort = {
       deliberate: jest.fn().mockResolvedValue({
+        topicClusters: [],
         assumptions: [],
         reasoning: 'never satisfied',
         acceptedSeeds: [],

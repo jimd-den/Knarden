@@ -11,6 +11,10 @@ export const defaultModels = {
   promptUnderstanding: 'anthropic/claude-haiku-4.5',
   // Multi-round deliberation over search results needs stronger reasoning.
   syllabusResearch: 'anthropic/claude-sonnet-4.5',
+  // Default web-search model used for the Round-1 grounded deliberation when
+  // the user hasn't picked a research model. OpenAI's search preview natively
+  // searches the web before generating, and does NOT support json_object mode.
+  syllabusResearchWeb: 'openai/gpt-4o-search-preview',
 } as const;
 
 export type ModelProfile = 'anthropic' | 'deepseek' | 'gemini';
@@ -58,6 +62,13 @@ export interface OpenRouterClient {
     user: string;
     schema: ZodType<T>;
     temperature?: number;
+    /**
+     * When true, omits `response_format: json_object` from the request.
+     * Required for web-search-capable models (e.g. gpt-4o-search-preview,
+     * perplexity/sonar) which do not support structured output modes.
+     * `extractJson` in the implementation still pulls the JSON object out.
+     */
+    webSearch?: boolean;
   }): Promise<T>;
   fetchModels(): Promise<{ id: string; name: string; isFree: boolean }[]>;
 }
@@ -87,6 +98,7 @@ export function makeOpenRouterClient(apiKey: string): OpenRouterClient {
     system: string;
     user: string;
     temperature: number;
+    webSearch?: boolean;
   }): Promise<string> {
     let res: Response;
     try {
@@ -101,7 +113,10 @@ export function makeOpenRouterClient(apiKey: string): OpenRouterClient {
         body: JSON.stringify({
           model: opts.model,
           temperature: opts.temperature,
-          response_format: { type: 'json_object' },
+          // Web-search models (gpt-4o-search-preview, perplexity/sonar, ...)
+          // do not support json_object mode — they search the web and respond
+          // in natural text; extractJson() below pulls the JSON block out.
+          ...(opts.webSearch ? {} : { response_format: { type: 'json_object' } }),
           messages: [
             { role: 'system', content: opts.system },
             { role: 'user', content: opts.user },
@@ -161,6 +176,7 @@ export function makeOpenRouterClient(apiKey: string): OpenRouterClient {
               : `${opts.system}\n\nIMPORTANT: your previous reply was not valid JSON for this schema. Reply with ONLY the JSON object.`,
           user: opts.user,
           temperature,
+          webSearch: opts.webSearch,
         });
         try {
           return opts.schema.parse(JSON.parse(extractJson(content)));
